@@ -1,0 +1,328 @@
+schema: forge/stack-profile@1
+id: system
+displayName: System repository
+rootAgentsMdTemplate: root-agents-system.md
+detect:
+  anyOf:
+    - system.marker
+workspace:
+  dirs:
+    - docs
+    - scripts
+    - tools
+    - system
+    - system/decisions
+    - system/scenarios
+    - system/version-sets
+    - queue/tasks
+    - queue/briefs
+    - queue/reports
+  files:
+    - path: system/system.yaml
+      content: |
+        schema: forge/system@1
+        id: __PROJECT_NAME__
+        name: __PROJECT_NAME__
+        owners:
+          - operator
+    - path: system/products.yaml
+      content: |
+        schema: forge/system-products@1
+        products: []
+    - path: system/edges.yaml
+      content: |
+        schema: forge/system-edges@1
+        allowed: []
+        forbidden: []
+    - path: system/decisions/.gitkeep
+      content: |
+    - path: system/scenarios/.gitkeep
+      content: |
+    - path: system/version-sets/.gitkeep
+      content: |
+    - path: queue/tasks/.gitkeep
+      content: |
+    - path: queue/briefs/.gitkeep
+      content: |
+    - path: queue/reports/.gitkeep
+      content: |
+    - path: .vscode/extensions.json
+      content: |
+        {
+          "recommendations": [
+            "dbaeumer.vscode-eslint",
+            "esbenp.prettier-vscode",
+            "github.vscode-github-actions",
+            "mechatroner.rainbow-csv"
+          ]
+        }
+    - path: .gitignore
+      content: |
+        node_modules
+        dist
+        .turbo
+        .cache
+        operator-profile.md
+        system/products.local.yaml
+        .forge/task/
+    - path: .github/workflows/ci.yml
+      content: |
+        name: CI
+
+        on:
+          pull_request:
+          push:
+            branches: [main]
+          workflow_dispatch:
+
+        concurrency:
+          group: ${{ github.workflow }}-${{ github.ref }}
+          cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+        permissions:
+          contents: read
+
+        jobs:
+          ci:
+            runs-on: ubuntu-latest
+            timeout-minutes: 15
+            name: Lint, type-check, test
+            env:
+              TZ: UTC
+
+            steps:
+              - name: Checkout
+                uses: actions/checkout@v5
+
+              - name: Enable Corepack
+                run: corepack enable
+
+              - name: Setup Node.js
+                uses: actions/setup-node@v5
+                with:
+                  node-version: "24"
+                  cache: "pnpm"
+
+              - name: Install dependencies
+                run: pnpm install --frozen-lockfile
+
+              - name: Forge doctor
+                run: pnpm exec forge doctor
+
+              - name: Format check
+                run: pnpm format:check
+
+              - name: Test
+                run: pnpm test
+
+        # Windows CI (optional — uncomment if Windows checks are needed):
+        #
+        #   windows-ci:
+        #     runs-on: windows-latest
+        #     name: Lint, type-check, test (Windows)
+        #     env:
+        #       GIT_CONFIG_COUNT: 1
+        #       GIT_CONFIG_KEY_0: core.longpaths
+        #       GIT_CONFIG_VALUE_0: "true"
+        #     steps:
+        #       - name: Checkout
+        #         uses: actions/checkout@v5
+        #       - name: Enable Corepack
+        #         run: corepack enable
+        #       - name: Setup Node.js
+        #         uses: actions/setup-node@v5
+        #         with:
+        #           node-version: "24"
+        #           cache: "pnpm"
+        #       - name: Install dependencies
+        #         run: pnpm install --frozen-lockfile
+        #       - name: Format check
+        #         run: pnpm format:check
+        #       - name: Test
+        #         run: pnpm test
+        #
+        # The GIT_CONFIG_COUNT env block MUST be set before the checkout step
+        # so git can handle long file paths during clone on Windows.
+        # Do not add Windows to the matrix "just in case" — it requires
+        # separate path-length and platform-specific dependency verification.
+    - path: package.json
+      content: |
+        {
+          "name": "__PROJECT_NAME__",
+          "version": "0.1.0",
+          "private": true,
+          "type": "module",
+          "engines": {
+            "node": ">=24 <25"
+          },
+          "scripts": {
+            "clean": "node scripts/clean.mjs",
+            "format": "prettier --write .",
+            "format:check": "prettier --check .",
+            "test": "vitest run --passWithNoTests",
+            "upgrade-packages": "pnpm up"
+          }
+        }
+    - path: scripts/clean.mjs
+      content: |
+        import { readdir, rm } from "node:fs/promises";
+        import { join } from "node:path";
+        import { fileURLToPath } from "node:url";
+
+        const TARGETS = new Set(["node_modules", ".turbo", "dist", ".astro", ".cache", ".wrangler"]);
+
+        const repoRoot = join(fileURLToPath(import.meta.url), "..", "..");
+
+        async function walk(dir, toDelete) {
+          const entries = await readdir(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (!entry.isDirectory()) continue;
+            const name = entry.name;
+            const fullPath = join(dir, name);
+            if (TARGETS.has(name)) {
+              toDelete.push(fullPath);
+              continue;
+            }
+            await walk(fullPath, toDelete);
+          }
+        }
+
+        const toDelete = [];
+        await walk(repoRoot, toDelete);
+
+        if (toDelete.length === 0) {
+          console.log("Nothing to clean.");
+          process.exit(0);
+        }
+
+        await Promise.all(toDelete.map((p) => rm(p, { recursive: true, force: true })));
+
+        for (const p of toDelete) {
+          console.log("deleted", p.replace(repoRoot + "/", ""));
+        }
+
+        console.log(`Cleaned ${toDelete.length} directories.`)
+    - path: eslint.config.js
+      content: |
+        export default [
+          {
+            rules: {},
+          },
+        ];
+    - path: .prettierrc.mjs
+      content: |
+        export default {
+          semi: true,
+          singleQuote: false,
+          trailingComma: "all",
+          printWidth: 100,
+          tabWidth: 2,
+        };
+    - path: .gitattributes
+      content: |
+        # No LFS patterns for this stack
+    - path: scripts/check-clean-trees.sh
+      content: |
+        #!/bin/bash
+        # check-clean-trees.sh — verify all git trees are clean.
+        # Checks repo root + all nested .git directories up to 3 levels deep.
+        set -euo pipefail
+        repo_root="$(git rev-parse --show-toplevel 2>/dev/null || echo "")"
+        if [ -z "$repo_root" ]; then echo "ERROR: not inside a git repository" >&2; exit 1; fi
+        dirty=0 output=""
+        main_status="$(git -C "$repo_root" status --short 2>/dev/null || true)"
+        if [ -n "$main_status" ]; then
+          output+="DIRTY: $repo_root\n$(printf '%s\n' "$main_status" | sed 's/^/  /')\n"
+          dirty=1
+        fi
+        while IFS= read -r gitdir; do
+          nested_root="$(dirname "$gitdir")"
+          [ "$nested_root" = "$repo_root" ] && continue
+          nested_status="$(git -C "$nested_root" status --short 2>/dev/null || true)"
+          if [ -n "$nested_status" ]; then
+            output+="DIRTY: $nested_root\n$(printf '%s\n' "$nested_status" | sed 's/^/  /')\n"
+            dirty=1
+          fi
+        done < <(find "$repo_root" -maxdepth 3 -name ".git" -type d 2>/dev/null | head -20)
+        if [ "$dirty" -eq 1 ]; then
+          echo -e "$output" | head -40
+          echo "---"
+          echo "Uncommitted changes detected. Commit session-attributed changes before"
+          echo "session end; leave files you did not produce untouched and report them."
+          exit 1
+        fi
+        exit 0
+    - path: README.md
+      content: |
+        # __PROJECT_NAME__
+
+        A Warpgogol workshop powered by the Forge engine.
+
+        ## Prerequisites
+
+        - Node.js 24+
+        - pnpm 10+
+        - jq (for pre-user-prompt hook)
+        - On Windows: Git Bash or WSL (for shell scripts)
+
+        ## Setup
+
+        ### 1. Configure npm token
+
+        This workshop depends on private @warpgogol packages. Edit `.npmrc` and replace `YOUR_NPM_TOKEN` with a valid npm read token:
+
+        ```sh
+        sed -i 's/YOUR_NPM_TOKEN/your_actual_token/' .npmrc
+        ```
+
+        ### 2. Install dependencies
+
+        ```sh
+        pnpm install
+        ```
+
+        ### 3. Install git guards (recommended)
+
+        Git guards prevent AI agents from running destructive git commands (`git stash`, `git reset --hard`, `git checkout --`, `git restore`, `git clean -f`):
+
+        ```sh
+        bash scripts/setup-git-guards.sh
+        ```
+
+        This installs a shell function into your shell profile (`~/.zshenv` for zsh, `~/.bashrc` for bash/Git Bash). Restart your shell or run `source scripts/git-guard.sh`.
+
+        > **Windows**: Git guards require Git Bash (included with Git for Windows). Run `bash scripts/setup-git-guards.sh` from Git Bash. If bash is not in PATH, the pre-user-prompt hook wrapper prints a one-time warning. Install `jq` via `winget install jqlang.jq` or `choco install jq`.
+
+        ### 4. Verify the workshop
+
+        ```sh
+        pnpm exec forge doctor
+        pnpm exec forge system.map.validate
+        ```
+
+        ## Stack
+
+        - Engine: @warpgogol/forge
+        - Stack profile: system
+        - Skills: <!-- forge:skills-count --><!-- /forge:skills-count --> (rendered by `forge skill.doc-sync`)
+    - path: hooks/worktree-setup.sh
+      content: |
+        #!/bin/sh
+        # worktree-setup for a flow session worktree (RFC-1487, RFC-1500).
+        # Nothing to prepare in this stack — sessions reuse the primary's tooling.
+        set -eu
+        exit 0
+    - path: hooks/integration-gate.sh
+      content: |
+        #!/bin/sh
+        # Integration gate for flow.integrate (RFC-1487, RFC-1500).
+        # cwd: the worktree under judgment; non-zero exit refuses.
+        set -eu
+        if [ -e node_modules/.bin/forge ]; then
+          pnpm exec forge system.map.validate
+        else
+          echo "integration-gate: forge is not installed — skipping validation" >&2
+          exit 0
+        fi
+install:
+  - pnpm add -wD @warpgogol/forge @warpgogol/forge-system prettier vitest
