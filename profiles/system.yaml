@@ -325,4 +325,4 @@ workspace:
           exit 0
         fi
 install:
-  - pnpm add -wD @warpgogol/forge @warpgogol/forge-system prettier vitest
+  - pnpm add -D @warpgogol/forge @warpgogol/forge-system prettier vitest
