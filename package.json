@@ -7,8 +7,7 @@
   "description": "Forge first-party plugin \u2014 the system (Sternsystem) stack profile and system validators.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/syrokomskyi/forge.git",
-    "directory": "packages/forge-system"
+    "url": "git+https://github.com/syrokomskyi/forge-system.git"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
