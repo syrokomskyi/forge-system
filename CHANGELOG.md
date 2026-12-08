@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.0] — 2026-12-08
+
+### Added (RFC-0043)
+
+- Physical implementation of the system-federation plugin: `system.*` handlers, schemas, task store, outbox, and validators relocated from the forge core into this package and executed through the forge plugin loader.
+
 
 ## [1.2.2] — 2026-12-07
 
