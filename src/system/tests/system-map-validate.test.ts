@@ -24,7 +24,7 @@ import { runSystemMapValidate } from "../handlers/system-map-validate.ts";
 import { edgeVerdict, loadSystemMap } from "../repo.ts";
 import { systemEdgesSchema } from "../schemas.ts";
 import { makeContext, makeSystemRepo, validMapFiles } from "./helpers.ts";
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 
 function ruleIds(diagnostics: { ruleId: string }[]): string[] {
   return diagnostics.map((d) => d.ruleId);

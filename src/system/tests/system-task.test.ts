@@ -27,8 +27,8 @@ import {
   runSystemTaskCreate,
 } from "../handlers/system-task-create.ts";
 import { runSystemFrictionScan } from "../handlers/system-friction-scan.ts";
-import { resolveIo } from "../../../src/utils/io.ts";
-import type { WorkspaceIO } from "../../../src/types.ts";
+import { resolveIo } from "../../utils/io.ts";
+import type { WorkspaceIO } from "../../types.ts";
 import { runSystemTaskMove } from "../handlers/system-task-move.ts";
 import { readTask } from "../task-store.ts";
 import {
@@ -292,7 +292,7 @@ describe("system.task.create", () => {
     expect(result.exitCode).toBe(0);
     const { task } = await readTask(
       root,
-      (await import("../../../src/utils/io.ts")).resolveIo(undefined),
+      (await import("../../utils/io.ts")).resolveIo(undefined),
       "T-0001",
     );
     expect(task).not.toBeNull();
@@ -308,7 +308,7 @@ describe("system.task.create", () => {
       makeContext(root),
     );
     expect(result.exitCode).toBe(0);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(root, io, "T-0001");
     expect(task).toBeNull();
   });
@@ -393,7 +393,7 @@ describe("system.task.move", () => {
     expect(result.data?.moved).toBe(true);
     const { task } = await readTask(
       root,
-      (await import("../../../src/utils/io.ts")).resolveIo(undefined),
+      (await import("../../utils/io.ts")).resolveIo(undefined),
       "T-0001",
     );
     expect(task!.state).toBe("ready");
@@ -468,7 +468,7 @@ forbidden:
       makeContext(root),
     );
     expect(withReason.exitCode).toBe(0);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(root, io, "T-0001");
     expect(task!.state).toBe("parked");
     expect(task!.history.at(-1)?.reason).toBe("operator stepped away");
@@ -539,7 +539,7 @@ forbidden:
       makeContext(root),
     );
     expect(result.exitCode).toBe(0);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(root, io, "T-0001");
     expect(task!.state).toBe("verified");
   });

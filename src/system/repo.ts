@@ -24,7 +24,7 @@ import path from "node:path";
 import YAML from "yaml";
 import type { z } from "zod";
 
-import type { Diagnostic, WorkspaceIO } from "../../src/types.ts";
+import type { Diagnostic, WorkspaceIO } from "../types.ts";
 import { SYSTEM_SCENARIOS_DIR, systemScenarioSchema } from "./scenario-schemas.ts";
 import type { SystemScenario } from "./scenario-schemas.ts";
 import {

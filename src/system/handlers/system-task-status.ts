@@ -20,13 +20,13 @@ or unknown when the product repo cannot be read.</purpose>
 
 import path from "node:path";
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { collectFlowStatus } from "../../flow/handlers/flow-status.ts";
 import { commonGitDir, readJournal } from "../../flow/registry.ts";
 import { assertSystemRepository, loadSystemMap } from "../repo.ts";

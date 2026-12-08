@@ -18,13 +18,13 @@ error-severity diagnostic exists.</purpose>
 </CHANGE_SUMMARY>
 */
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import {
   assertSystemRepository,
   loadScenarios,

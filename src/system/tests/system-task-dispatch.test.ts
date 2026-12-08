@@ -69,7 +69,7 @@ describe("system.task.dispatch", () => {
     expect(branch).toMatch(/^auto\/task-\d{6}-\d{2}-fixture-task$/);
 
     // AC-5: the task file records the actual branch + worktree.
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(systemRoot, io, "T-0001");
     expect(task!.state).toBe("dispatched");
     expect(task!.dispatch!.branch).toBe(branch);
@@ -101,7 +101,7 @@ describe("system.task.dispatch", () => {
     expect(result.exitCode).toBe(0);
     const branches = await gitExec(productRoot, ["branch", "--list", "auto/*"]);
     expect(branches.stdout.trim()).toBe("");
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(systemRoot, io, "T-0001");
     expect(task!.state).toBe("ready");
   });
@@ -216,7 +216,7 @@ forbidden:
     expect(result.exitCode).toBe(1);
     expect(result.data?.diagnostics.some((d) => d.ruleId === "FLOW-OPEN-07")).toBe(true);
     expect(result.data?.dispatched).toBe(false);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(systemRoot, io, "T-0001");
     expect(task!.state).toBe("ready");
     expect(task!.dispatch).toBeNull();

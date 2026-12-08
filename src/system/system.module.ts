@@ -25,7 +25,7 @@ dispatch's product side is limited to opening the task branch and writing
 </CHANGE_SUMMARY>
 */
 
-import type { ForgeModule } from "../../src/forge-module.ts";
+import type { ForgeModule } from "../forge-module.ts";
 
 export async function createForgeSystemModule(): Promise<ForgeModule> {
   const { runSystemMapValidate } = await import("./handlers/system-map-validate.ts");

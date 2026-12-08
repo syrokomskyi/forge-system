@@ -93,7 +93,7 @@ describe("system.task.collect", () => {
     const result = await runSystemTaskCollect(input({ task: "T-0001" }), makeContext(systemRoot));
     expect(result.exitCode).toBe(0);
     expect(result.data?.state).toBe("reported");
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(systemRoot, io, "T-0001");
     expect(task!.state).toBe("reported");
     expect(task!.report).toBe("queue/reports/T-0001.yaml");
@@ -182,7 +182,7 @@ describe("system.task.collect", () => {
     }
     expect(integrated.exitCode).toBe(0);
     // Worktree is gone; the report survived under the common git dir (AC-15).
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     expect(await io.exists(worktree)).toBe(false);
     const common = path.join(productRoot, ".git");
     const preserved = path.join(common, "forge", "tasks", "T-0001", "report.yaml");
@@ -258,7 +258,7 @@ describe("system.task.collect", () => {
       makeContext(systemRoot),
     );
     expect(result.exitCode).toBe(0);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const { task } = await readTask(systemRoot, io, "T-0001");
     expect(task!.state).toBe("dispatched");
   });
@@ -311,7 +311,7 @@ describe("task-file preservation on discard", () => {
       workspaceRoot: worktree,
     });
     expect(result.exitCode).toBe(0);
-    const io = (await import("../../../src/utils/io.ts")).resolveIo(undefined);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
     const preserved = path.join(productRoot, ".git", "forge", "tasks", "T-0001", "report.yaml");
     expect(await io.exists(preserved)).toBe(true);
     expect(await io.exists(worktree)).toBe(false);

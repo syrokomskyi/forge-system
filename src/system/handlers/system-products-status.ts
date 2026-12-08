@@ -22,14 +22,14 @@ degrades to warnings so the report stays complete.</purpose>
 import path from "node:path";
 import YAML from "yaml";
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
   WorkspaceIO,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { git } from "../../flow/git.ts";
 import {
   assertSystemRepository,

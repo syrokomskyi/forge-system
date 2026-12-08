@@ -22,7 +22,7 @@ adapter.</purpose>
 import path from "node:path";
 import YAML from "yaml";
 
-import type { Diagnostic, WorkspaceIO } from "../../src/types.ts";
+import type { Diagnostic, WorkspaceIO } from "../types.ts";
 import { systemTaskSchema, TASK_ID_RE, type SystemTask } from "./task-schemas.ts";
 
 export const TASKS_DIR = "queue/tasks";

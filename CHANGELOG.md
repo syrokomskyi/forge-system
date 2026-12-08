@@ -3,6 +3,14 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.1] — 2026-12-08
+
+### Fixed
+
+- Repaired extraction-relative runtime imports in the compiled `system.*` command surface so the packed npm artifact loads as a Forge plugin in a clean consumer install.
+- Aligned `peerDependencies` and `forge.plugin.yaml` compatibility with `@warpgogol/forge` v11; the plugin uses internal core modules that are not part of the v10 artifact.
+- Added packed-tarball consumer smoke coverage instead of relying on monorepo typecheck alone.
+
 ## [2.0.0] — 2026-12-08
 
 ### Added (RFC-0043)

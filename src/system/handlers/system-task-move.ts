@@ -21,13 +21,13 @@ verdicts; verified-checks name a version-set file that lists the product.</purpo
 import path from "node:path";
 import YAML from "yaml";
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } from "../repo.ts";
 import {
   dispatchBriefFrontmatterSchema,

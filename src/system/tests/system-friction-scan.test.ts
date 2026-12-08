@@ -20,7 +20,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ambientIo, resolveIo } from "../../../src/utils/io.ts";
+import { ambientIo, resolveIo } from "../../utils/io.ts";
 import { gitExec } from "../../flow/tests/helpers.ts";
 import { materializeReservedGovernanceId, readReservations } from "../../rfc/next-id.ts";
 import { runSystemFrictionScan } from "../handlers/system-friction-scan.ts";

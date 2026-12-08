@@ -20,7 +20,7 @@ import os from "node:os";
 import YAML from "yaml";
 
 import { runSystemProductRegister } from "../handlers/system-product-register.ts";
-import type { ForgeFlagValue } from "../../../src/types.ts";
+import type { ForgeFlagValue } from "../../types.ts";
 import { gitExec, initRepo } from "../../flow/tests/helpers.ts";
 import { localMapFor, makeContext, VALID_EDGES_YAML, VALID_SYSTEM_YAML } from "./helpers.ts";
 

@@ -26,7 +26,7 @@ import os from "node:os";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-import type { ForgeRuntimeContext } from "../../../src/types.ts";
+import type { ForgeRuntimeContext } from "../../types.ts";
 
 /**
  * Write a temporary repository: `forge.yaml` declares `profile: system`

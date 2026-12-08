@@ -25,7 +25,7 @@ import path from "node:path";
 import { gitExec } from "../../flow/tests/helpers.ts";
 import { runSystemOutboxScan } from "../handlers/system-outbox-scan.ts";
 import { listTasks } from "../task-store.ts";
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import {
   localMapFor,
   makeContext,

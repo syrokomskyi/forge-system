@@ -21,14 +21,14 @@ the session commits.</purpose>
 </CHANGE_SUMMARY>
 */
 
-import { assertWriteFileExclusive, resolveIo } from "../../../src/utils/io.ts";
+import { assertWriteFileExclusive, resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
   WorkspaceIO,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { assertSystemRepository, loadSystemMap } from "../repo.ts";
 import {
   allocateNextGovernanceId,

@@ -33,13 +33,13 @@ import path from "node:path";
 
 import YAML from "yaml";
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { git } from "../../flow/git.ts";
 import { RELEASE_TAG_SCHEMA_LINE } from "../../flow/release-tags.ts";
 import { runFlowScript } from "../../flow/scripts.ts";
@@ -51,11 +51,11 @@ import {
   type SystemScenario,
   type VersionSet,
 } from "../scenario-schemas.ts";
-import { contractProducerSchema } from "../../../src/config/forge-config.ts";
+import { contractProducerSchema } from "../../config/forge-config.ts";
 import {
   runProducerConformance,
   type ContractProducerDecl,
-} from "../../../src/conformance/index.ts";
+} from "../../conformance/index.ts";
 
 export interface VersionSetRecordResult {
   command: "system.versionset.record";

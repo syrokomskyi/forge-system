@@ -22,8 +22,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
 
-import type { ForgeCommandInput, ForgeFlagValue } from "../../../src/types.ts";
-import { canonicalRepoDir } from "../../../src/utils/repo-path.ts";
+import type { ForgeCommandInput, ForgeFlagValue } from "../../types.ts";
+import { canonicalRepoDir } from "../../utils/repo-path.ts";
 import { gitExec } from "../../flow/tests/helpers.ts";
 import { runSystemVersionSetRecord } from "../handlers/system-versionset-record.ts";
 import { versionSetSchema } from "../scenario-schemas.ts";

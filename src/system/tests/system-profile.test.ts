@@ -27,9 +27,9 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { runCreate } from "../../../src/onboarding/create.ts";
-import { loadStackProfile, listStackProfiles } from "../../../src/profiles/stack-profile.ts";
-import type { ForgeRuntimeContext } from "../../../src/types.ts";
+import { runCreate } from "../../onboarding/create.ts";
+import { loadStackProfile, listStackProfiles } from "../../profiles/stack-profile.ts";
+import type { ForgeRuntimeContext } from "../../types.ts";
 import { runSystemMapValidate } from "../handlers/system-map-validate.ts";
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

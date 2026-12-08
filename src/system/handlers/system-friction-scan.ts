@@ -21,14 +21,14 @@ import path from "node:path";
 import { mkdir } from "node:fs/promises";
 import YAML from "yaml";
 
-import { resolveIo } from "../../../src/utils/io.ts";
-import { verifierGit } from "../../../src/utils/verifier-git.ts";
+import { resolveIo } from "../../utils/io.ts";
+import { verifierGit } from "../../utils/verifier-git.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { frictionEntrySchema, type FrictionEntry } from "../../friction/types.ts";
 import { LEGACY_FRICTION_FILE } from "../../friction/store.ts";
 import { commonGitDir } from "../../flow/registry.ts";

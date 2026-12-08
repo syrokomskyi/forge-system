@@ -26,14 +26,14 @@ sha — never from report commit ids. One call may apply dispatched → reported
 import path from "node:path";
 import YAML from "yaml";
 
-import { resolveIo } from "../../../src/utils/io.ts";
+import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
   ForgeCommandInput,
   ForgeCommandResult,
   ForgeRuntimeContext,
   WorkspaceIO,
-} from "../../../src/types.ts";
+} from "../../types.ts";
 import { commonGitDir, readJournal } from "../../flow/registry.ts";
 import { assertSystemRepository, loadSystemMap, type SystemMap } from "../repo.ts";
 import { taskReportSchema, type SystemTask } from "../task-schemas.ts";
