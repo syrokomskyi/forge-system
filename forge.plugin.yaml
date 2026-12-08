@@ -3,13 +3,24 @@ id: forge-system
 version: 1.2.2
 forgeRange: ">=10.0.0"
 capabilities:
-  filesystem: read
-  processSpawn: false
+  filesystem: readwrite
+  processSpawn: true
   network: false
-  gitMutation: false
+  gitMutation: true
+  forgeState: read
+  primaryState: readwrite
 registers:
   profiles: profiles/
   commands:
-    - dist/commands/structure-validate.js
-    - dist/commands/products-status.js
+    - dist/commands/system-map-validate.js
+    - dist/commands/system-products-status.js
+    - dist/commands/system-product-register.js
+    - dist/commands/system-task-create.js
+    - dist/commands/system-task-move.js
+    - dist/commands/system-task-dispatch.js
+    - dist/commands/system-task-collect.js
+    - dist/commands/system-task-status.js
+    - dist/commands/system-friction-scan.js
+    - dist/commands/system-outbox-scan.js
+    - dist/commands/system-versionset-record.js
   skills: skills/
