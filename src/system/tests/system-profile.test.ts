@@ -11,6 +11,7 @@ profile file itself satisfies the stack-profile schema.</purpose>
 <CHANGE_SUMMARY>
   <item>RFC-1508: step 4 — system profile acceptance tests (AC-7..AC-10)</item>
   <item>RFC-1508: implement RFC-1508 — system profile, system map schemas and system.map.validate</item>
+  <item>RFC-0026: resolve the core forge root through the packaged internal module so extraction verification runs in the standalone repository</item>
 </CHANGE_SUMMARY>
 */
 
@@ -19,6 +20,7 @@ profile file itself satisfies the stack-profile schema.</purpose>
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +33,15 @@ import type { ForgeRuntimeContext } from "../../../src/types.ts";
 import { runSystemMapValidate } from "../handlers/system-map-validate.ts";
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const FORGE_ROOT = path.resolve(PLUGIN_ROOT, "..", "forge");
+// The standalone extraction has no sibling packages/forge checkout. Resolve
+// the dependency's packaged internal module instead: both the workspace link
+// and an npm install place profiles/ beside dist/ in that package root.
+const FORGE_ROOT = path.resolve(
+  path.dirname(
+    createRequire(import.meta.url).resolve("@warpgogol/forge/internal/src/profiles/stack-profile"),
+  ),
+  "../../..",
+);
 
 function createContext(root: string): ForgeRuntimeContext {
   const sink = (_msg: string, _details?: unknown): void => {};
