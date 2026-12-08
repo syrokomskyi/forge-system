@@ -1,5 +1,5 @@
 /* RFC-0043: optional forge-system extraction adapter for system.task.collect. */
-import { createForgeSystemModule } from "@warpgogol/forge";
+import { createForgeSystemModule } from "../system/system.module.js";
 import { adaptSystemCommand } from "./system-adapter.js";
 
 const core = (await createForgeSystemModule()).commands.find((command) => command.name === "system.task.collect");
