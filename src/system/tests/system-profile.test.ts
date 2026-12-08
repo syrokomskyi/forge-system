@@ -30,7 +30,8 @@ import { loadStackProfile, listStackProfiles } from "../../../src/profiles/stack
 import type { ForgeRuntimeContext } from "../../../src/types.ts";
 import { runSystemMapValidate } from "../handlers/system-map-validate.ts";
 
-const FORGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const FORGE_ROOT = path.resolve(PLUGIN_ROOT, "..", "forge");
 
 function createContext(root: string): ForgeRuntimeContext {
   const sink = (_msg: string, _details?: unknown): void => {};
@@ -53,7 +54,7 @@ describe("system profile (forge create)", () => {
         // file form is the local-resolution path for in-monorepo creation.
         flags: {
           "in-place": true,
-          profile: path.join(FORGE_ROOT, "..", "forge-system", "profiles", "system.yaml"),
+          profile: path.join(PLUGIN_ROOT, "profiles", "system.yaml"),
           name: "demo-system",
           "no-flow": true,
         },
@@ -88,7 +89,7 @@ describe("system profile (forge create)", () => {
 
   it("AC-10: profiles/system.yaml satisfies the stack-profile schema with a unique id", () => {
     // RFC-0026: the system profile migrated into its owning plugin.
-    const profile = loadStackProfile(path.join(FORGE_ROOT, "..", "forge-system", "profiles", "system.yaml"));
+    const profile = loadStackProfile(path.join(PLUGIN_ROOT, "profiles", "system.yaml"));
     expect(profile.id).toBe("system");
     expect(profile.workspace.dirs).toContain("system");
     expect(profile.workspace.dirs).not.toContain("missions");
