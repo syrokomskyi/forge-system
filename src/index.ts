@@ -1,2 +1,10 @@
-// Scaffold — the plugin implementation lands at program WP-5 (Werkstatt RFC-1645).
-export {};
+export { createForgeSystemModule } from "./system/system.module.js";
+export {
+  assertSystemRepository,
+  edgeVerdict,
+  loadSystemMap,
+  validateSystemMap,
+  type EdgeVerdict,
+  type SystemMap,
+  type SystemMapLoadResult,
+} from "./system/repo.js";
