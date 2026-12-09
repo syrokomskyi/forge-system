@@ -3,6 +3,13 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.5] — 2026-12-09
+
+### Fixed
+
+- `system.products.status` now resolves member checkouts through the business roster and scopes registry-vs-disk discovery to the control-plane `products/` tree instead of scanning unrelated siblings of the business root.
+- `system.friction.scan` now batches committed per-record friction reads through one verifier-git consult per product instead of re-judging the whole repository for every record, keeping federation scans bounded on large friction registries.
+
 ## [2.0.4] — 2026-12-09
 
 ### Fixed
