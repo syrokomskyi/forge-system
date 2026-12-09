@@ -12,6 +12,7 @@ git-exclusion of .forge/task/ and the launcher argv.</purpose>
   <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
   <item>RFC-1509: close RFC-1509 review r1 findings — mark-failed escape, open-error refusal, dry-run coverage</item>
   <item>RFC-1616: close RFC-1616 r13 trust-boundary counterexamples</item>
+  <item>RFC-0043: cover business-roster dispatch resolution and roster precedence over legacy local folders.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -290,4 +291,121 @@ forbidden:
       ),
     ).toBe(true);
   });
+
+  it("business control plane resolves the dispatch product through the roster without products.local.yaml", async () => {
+    const productOutside = await makeProduct();
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": `schema: forge/business-roster@1
+products:
+  - id: alpha
+    path: products/alpha
+    remote: https://example.invalid/alpha.git
+    profile: typescript
+    status: active
+`,
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+    const { mkdir, rename } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.dispatched).toBe(true);
+    expect(result.data?.worktree).toContain("alpha@auto-task-");
+    expect(result.data?.diagnostics.some((d) => d.ruleId === "SYSTEM-TASK-05")).toBe(false);
+  });
+
+  it("business roster resolution wins over a conflicting legacy products.local folder", async () => {
+    const productOutside = await makeProduct();
+    const { mkdtemp, mkdir, rename } = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const staleLocal = await mkdtemp(path.join(os.tmpdir(), "stale-local-alpha-"));
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/products.local.yaml": localMapFor({ alpha: staleLocal }),
+      "system/business-products.yaml": `schema: forge/business-roster@1
+products:
+  - id: alpha
+    path: products/alpha
+    remote: https://example.invalid/alpha.git
+    profile: typescript
+    status: active
+`,
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.dispatched).toBe(true);
+    expect(result.data?.worktree).toContain("alpha@auto-task-");
+  });
+
+  it("an inactive business-roster product refuses dispatch as SYSTEM-TASK-05", async () => {
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": `schema: forge/business-roster@1
+products:
+  - id: alpha
+    path: products/alpha
+    remote: https://example.invalid/alpha.git
+    profile: typescript
+    status: frozen
+`,
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find((d) => d.ruleId === "SYSTEM-TASK-05");
+    expect(diagnostic?.message).toContain("business roster");
+  });
+
 });

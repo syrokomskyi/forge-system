@@ -21,6 +21,7 @@ dispatch's product side is limited to opening the task branch and writing
   <item>RFC-1639: system.products.status — member health + registry-vs-disk probe</item>
   <item>RFC-1641: system.product.register — roster write surface with --discover sibling scan</item>
   <item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
+  <item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
   <history>RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533</history>
 </CHANGE_SUMMARY>
 */
@@ -323,7 +324,8 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
         name: "system.task.dispatch",
         description:
           "Dispatch a ready task into its product repository (RFC-1509). " +
-          "Resolves the product folder from products.local.yaml " +
+          "Resolves the product folder from the business roster in a control plane " +
+          "(products.local.yaml in a legacy system hub) " +
           "(SYSTEM-TASK-05), refuses forbidden edges (SYSTEM-TASK-03), warns " +
           "on undeclared ones (SYSTEM-TASK-04), refuses briefs that leak " +
           "system identity or sibling product folders (SYSTEM-TASK-06), then " +
@@ -367,6 +369,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
           "system/products.yaml",
           "system/edges.yaml",
           "system/products.local.yaml",
+          "system/business-products.yaml",
           "queue/tasks/",
           "queue/briefs/",
         ],

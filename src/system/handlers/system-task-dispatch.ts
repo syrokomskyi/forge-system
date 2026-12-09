@@ -19,6 +19,7 @@ A launcher argv from products.local.yaml runs best-effort (SYSTEM-TASK-09).</pur
   <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
   <item>RFC-1509: close RFC-1509 review r1 findings — mark-failed escape, open-error refusal, dry-run coverage</item>
   <item>RFC-1616: close RFC-1616 r13 trust-boundary counterexamples</item>
+  <item>RFC-0043: resolve managed-product dispatch targets through the business roster before legacy products.local.yaml.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -35,6 +36,7 @@ import type {
 } from "../../types.ts";
 import { openFlowBranchCore } from "../../flow/handlers/flow-open.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } from "../repo.ts";
+import { resolveBusinessRosterProduct } from "../business-roster.ts";
 import type { SystemTask } from "../task-schemas.ts";
 import { readBrief, readTask, writeTask } from "../task-store.ts";
 
@@ -77,6 +79,17 @@ async function resolveProductRoot(
       ),
     };
   }
+  const business = await resolveBusinessRosterProduct(root, io, productId);
+  if (business.kind === "error") {
+    return {
+      root: null,
+      diagnostic: refusal("SYSTEM-TASK-05", business.message, business.fixHint),
+    };
+  }
+  if (business.kind === "resolved") {
+    return { root: business.productRoot, diagnostic: null };
+  }
+
   const folders = map.local?.folders ?? {};
   const raw = Object.prototype.hasOwnProperty.call(folders, productId)
     ? folders[productId]
