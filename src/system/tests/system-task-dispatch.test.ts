@@ -334,6 +334,77 @@ products:
     expect(result.data?.diagnostics.some((d) => d.ruleId === "SYSTEM-TASK-05")).toBe(false);
   });
 
+  it("a mid-operation product primary refuses dispatch through the central FLOW-OPEN-01 discipline (AC-5)", async () => {
+    // AC-5 success-path proof: the central open surface's own semantics
+    // (sweepPrimary mid-operation refusal) reach dispatch — before RFC-0045
+    // the direct core call skipped them entirely.
+    const productOutside = await makeProduct();
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": `schema: forge/business-roster@1
+products:
+  - id: alpha
+    path: products/alpha
+    remote: https://example.invalid/alpha.git
+    profile: typescript
+    status: active
+`,
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+    const { mkdir, rename, writeFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+    // Marker-file mid-merge state — the exact signal detectPrimaryMidOperation reads.
+    await writeFile(
+      path.join(productRoot, ".git", "MERGE_HEAD"),
+      "0000000000000000000000000000000000000000\n",
+    );
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find((d) => d.ruleId === "FLOW-OPEN-01");
+    expect(diagnostic).toBeDefined();
+    expect(diagnostic?.message).toContain("mid-merge");
+  });
+
+  it("uncertain business discovery without a proven control plane refuses instead of mutating the hub (containment)", async () => {
+    // Round-1 F1 regression: a parseable forge.yaml carrying a business key
+    // that is not a valid control-plane declaration makes discovery
+    // uncertain; with no proven root, delegation would treat the hub itself
+    // as the open target. The honest outcome is a typed refusal.
+    const { systemRoot } = await dispatchFixture({
+      "forge.yaml": `profile: system
+business:
+  role: managed-product
+`,
+    });
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find(
+      (d) => d.ruleId === "SYSTEM-TASK-05" && d.message.includes("uncertain"),
+    );
+    expect(diagnostic).toBeDefined();
+  });
+
   it("business roster resolution wins over a conflicting legacy products.local folder", async () => {
     const productOutside = await makeProduct();
     const { mkdtemp, mkdir, rename } = await import("node:fs/promises");
