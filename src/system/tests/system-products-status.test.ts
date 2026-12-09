@@ -18,7 +18,14 @@ import os from "node:os";
 
 import { runSystemProductsStatus } from "../handlers/system-products-status.ts";
 import { gitExec, initRepo } from "../../flow/tests/helpers.ts";
-import { localMapFor, makeContext, VALID_EDGES_YAML, VALID_SYSTEM_YAML } from "./helpers.ts";
+import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
+  localMapFor,
+  makeContext,
+  VALID_EDGES_YAML,
+  VALID_SYSTEM_YAML,
+} from "./helpers.ts";
 
 // The sibling scan walks dirname(root), so the hub must sit inside a
 // controlled parent — never directly under os.tmpdir() where concurrent
@@ -130,6 +137,41 @@ describe("system.products.status — sibling scan (RFC-1639 AC-3)", () => {
     expect(warned).not.toContain("ignored-one");
   });
 });
+
+
+  test("business control planes resolve products/ and scope registry-vs-disk scan there", async () => {
+    const productsDir = path.join(hub, "products");
+    await fs.mkdir(productsDir, { recursive: true });
+    const alphaInside = path.join(productsDir, "alpha");
+    const betaInside = path.join(productsDir, "beta");
+    await fs.rename(alphaDir, alphaInside);
+    await fs.rename(betaDir, betaInside);
+    await fs.writeFile(
+      path.join(hub, "forge.yaml"),
+      `${BUSINESS_CONTROL_PLANE_YAML}forge:
+  syncedVersion: "9.7.0"
+`,
+    );
+    await fs.writeFile(
+      path.join(hub, "system", "business-products.yaml"),
+      businessRosterFor({ alpha: "products/alpha", beta: "products/beta" }),
+    );
+    await fs.writeFile(
+      path.join(hub, "system", "products.local.yaml"),
+      "schema: forge/system-products-local@1\nfolders: {}\n",
+    );
+    await fs.mkdir(path.join(productsDir, "rogue"), { recursive: true });
+    await fs.writeFile(path.join(productsDir, "rogue", "forge.yaml"), MEMBER_FORGE_YAML);
+
+    const result = await runSystemProductsStatus({ argv: [], flags: {} }, makeContext(hub));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.products.find((p) => p.id === "alpha")?.folder).toBe(alphaInside);
+    expect(result.data?.products.find((p) => p.id === "beta")?.folder).toBe(betaInside);
+    const warned = result.data?.warnings.map((w) => w.message).join("\n") ?? "";
+    expect(warned).toContain("rogue");
+    expect(warned).not.toContain("airwright");
+  });
 
 describe("system.products.status — frozen members (RFC-1639 AC-6)", () => {
   test("a missing frozen member reports null probes with a warning, never an error", async () => {

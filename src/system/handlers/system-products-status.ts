@@ -16,6 +16,7 @@ degrades to warnings so the report stays complete.</purpose>
   <item>RFC-1639: system.products.status — member health + registry-vs-disk probe</item>
   <item>RFC-1639: step 1-2 — friction record fields, roster frozen/ignored, system.products.status</item>
   <item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
+  <item>RFC-0043: resolve member checkouts and scan the products/ tree in business control planes.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -31,6 +32,10 @@ import type {
   WorkspaceIO,
 } from "../../types.ts";
 import { git } from "../../flow/git.ts";
+import {
+  businessControlPlaneProductsDir,
+  resolveSystemProductCheckout,
+} from "../business-roster.ts";
 import {
   assertSystemRepository,
   FORGE_CONFIG_FILE,
@@ -170,13 +175,17 @@ export async function runSystemProductsStatus(
   // Registry-vs-disk: a sibling of the hub carrying forge.yaml that is not a
   // registered product — an adoption gap, unless deliberately `ignored`.
   const ignored = new Set((map.products.ignored ?? []).map((i) => i.id));
-  const superfolder = path.dirname(root);
+  // Legacy hubs keep products as siblings of the hub. A business control
+  // plane instead materializes managed products below its own products/ tree;
+  // scanning dirname(root) there would classify unrelated projects as
+  // unregistered siblings.
+  const scanRoot = (await businessControlPlaneProductsDir(root, io)) ?? path.dirname(root);
   try {
-    for (const child of await io.readdir(superfolder)) {
+    for (const child of await io.readdir(scanRoot)) {
       if (!child.isDirectory || child.name.includes("@") || child.name.startsWith(".")) {
         continue;
       }
-      const childAbs = path.join(superfolder, child.name);
+      const childAbs = path.join(scanRoot, child.name);
       if (childAbs === root || resolvedFolders.has(childAbs) || ignored.has(child.name)) {
         continue;
       }
@@ -209,8 +218,8 @@ export async function runSystemProductsStatus(
       diagnostic(
         "SYSTEM-PRODUCTS-02",
         "warning",
-        superfolder,
-        "could not enumerate the hub's sibling directories — registry-vs-disk check skipped",
+        scanRoot,
+        "could not enumerate the product scan root — registry-vs-disk check skipped",
         "Check read permissions on the parent directory.",
       ),
     );
@@ -252,25 +261,33 @@ async function probeProduct(
     );
   };
 
-  const local = map.local?.folders[product.id];
-  if (map.local !== null && local === undefined) {
+  const resolution = await resolveSystemProductCheckout(root, io, product.id);
+  if (resolution.kind === "error") {
     flag(
-      `product "${product.id}" has no folder in system/products.local.yaml`,
-      `Add "${product.id}: <folder>" to system/products.local.yaml when its repository is checked out.`,
-      "system/products.local.yaml",
+      resolution.message,
+      resolution.fixHint ?? `Repair the business roster or products.local.yaml mapping for "${product.id}".`,
+      "system/business-products.yaml",
     );
     return status;
   }
-  const folder =
-    local !== undefined ? (path.isAbsolute(local) ? local : path.join(root, local)) : null;
+  if (resolution.kind === "none") {
+    if (map.local !== null) {
+      flag(
+        resolution.reason,
+        `Add "${product.id}" to the active business roster or products.local.yaml when its repository is checked out.`,
+        "system/business-products.yaml",
+      );
+    }
+    return status;
+  }
+  const folder = resolution.productRoot;
   status.folder = folder;
-  if (folder === null) return status;
 
   if (!(await dirExists(io, folder))) {
     flag(
-      `product "${product.id}" names a local folder that does not exist: ${local}`,
-      `Check out the ${product.id} repository at ${local} or fix the mapping.`,
-      "system/products.local.yaml",
+      `product "${product.id}" names a local folder that does not exist: ${folder}`,
+      `Check out the ${product.id} repository at ${folder} or fix the mapping.`,
+      resolution.source === "business-roster" ? "system/business-products.yaml" : "system/products.local.yaml",
     );
     return status;
   }
@@ -279,7 +296,7 @@ async function probeProduct(
   if (shape === null) {
     flag(
       `product "${product.id}" has no readable forge.yaml at ${folder}`,
-      `Restore ${FORGE_CONFIG_FILE} in ${folder} or fix the products.local.yaml mapping.`,
+      `Restore ${FORGE_CONFIG_FILE} in ${folder} or fix the product checkout mapping.`,
     );
     return status;
   }

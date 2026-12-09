@@ -24,6 +24,7 @@ dispatch's product side is limited to opening the task branch and writing
   <item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
   <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect; screen roster sibling paths as brief leaks.</item>
   <item>RFC-0043: resolve outbox, friction and version-set product checkouts through the business roster.</item>
+  <item>RFC-0043: scope system.products.status member resolution and registry-vs-disk scanning to the business products tree.</item>
   <history>RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533</history>
 </CHANGE_SUMMARY>
 */

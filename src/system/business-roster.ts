@@ -83,6 +83,7 @@ type BusinessControlPlane =
   | {
       kind: "valid";
       rosterPath: string;
+      productsDir: string;
       products: z.infer<typeof businessRosterEntrySchema>[];
     };
 
@@ -155,7 +156,22 @@ async function readBusinessControlPlane(
       fixHint: "repair the forge/business-roster@1 file",
     };
   }
-  return { kind: "valid", rosterPath, products: roster.data.products };
+  return {
+    kind: "valid",
+    rosterPath,
+    productsDir: manifest.data.productsDir,
+    products: roster.data.products,
+  };
+}
+
+/** Repository-relative managed-product container for a business control plane. */
+export async function businessControlPlaneProductsDir(
+  root: string,
+  io: WorkspaceIO,
+): Promise<string | null> {
+  const business = await readBusinessControlPlane(root, io);
+  if (business.kind !== "valid") return null;
+  return path.join(root, business.productsDir);
 }
 
 /** All roster product paths, including inactive products, for leak screening. */
