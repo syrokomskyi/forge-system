@@ -27,7 +27,10 @@ import { runSystemFrictionScan } from "../handlers/system-friction-scan.ts";
 import { createTask, systemTaskBriefScaffold } from "../handlers/system-task-create.ts";
 import { listTasks, readBrief } from "../task-store.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
+  moveProductIntoBusinessTree,
   makeContext,
   makeProduct,
   makeSystemRepo,
@@ -135,6 +138,29 @@ describe("system.friction.scan", () => {
       status: "open",
       taskId: null,
     });
+  });
+
+
+  it("resolves product checkouts through the business roster", async () => {
+    const { systemRoot, alpha, beta } = await fixture();
+    await moveProductIntoBusinessTree(systemRoot, alpha, "alpha");
+    const betaInside = await moveProductIntoBusinessTree(systemRoot, beta, "beta");
+    await writeFile(path.join(systemRoot, "forge.yaml"), BUSINESS_CONTROL_PLANE_YAML);
+    await writeFile(
+      path.join(systemRoot, "system/business-products.yaml"),
+      businessRosterFor({ alpha: "products/alpha", beta: "products/beta" }),
+    );
+    await writeFile(
+      path.join(systemRoot, "system/products.local.yaml"),
+      "schema: forge/system-products-local@1\nfolders: {}\n",
+    );
+    await commitFile(betaInside, "docs/frictions/F-0031.yaml", FRICTION("F-0031", "alpha"));
+
+    const result = await runSystemFrictionScan(input(), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data!.proposals).toHaveLength(1);
+    expect(result.data!.proposals[0].owner).toBe("alpha");
   });
 
   it("AC-1: worktree-only and repo-local frictions stay invisible", async () => {

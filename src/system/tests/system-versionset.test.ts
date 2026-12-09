@@ -16,7 +16,7 @@ Covers AC-1..AC-8 plus SYSTEM-VS-01/02/03 diagnostics.</purpose>
 
 // @vitest-environment node
 
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -28,7 +28,10 @@ import { gitExec } from "../../flow/tests/helpers.ts";
 import { runSystemVersionSetRecord } from "../handlers/system-versionset-record.ts";
 import { versionSetSchema } from "../scenario-schemas.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
+  moveProductIntoBusinessTree,
   makeContext,
   makeProduct,
   makeSystemRepo,
@@ -134,6 +137,34 @@ describe("system.versionset.record", () => {
     expect(setFile.id).toBe("VS-0001");
     expect(setFile.products).toEqual({ alpha: TAG, beta: TAG });
     expect(setFile.evidence["lead-flow"]).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+
+
+  it("resolves scenario product checkouts through the business roster", async () => {
+    const { systemRoot, alpha, beta } = await fixture({
+      "system/scenarios/lead-flow.yaml": scenarioYaml("lead-flow", [
+        { product: "alpha", argv: [process.execPath, "-e", "console.log('ok')"] },
+      ]),
+    });
+    await moveProductIntoBusinessTree(systemRoot, alpha, "alpha");
+    await moveProductIntoBusinessTree(systemRoot, beta, "beta");
+    await writeFile(path.join(systemRoot, "forge.yaml"), BUSINESS_CONTROL_PLANE_YAML);
+    await writeFile(
+      path.join(systemRoot, "system/business-products.yaml"),
+      businessRosterFor({ alpha: "products/alpha", beta: "products/beta" }),
+    );
+    await writeFile(
+      path.join(systemRoot, "system/products.local.yaml"),
+      "schema: forge/system-products-local@1\nfolders: {}\n",
+    );
+
+    const result = await runSystemVersionSetRecord(
+      input({ products: `alpha=${TAG}`, scenarios: "lead-flow", "dry-run": true }),
+      makeContext(systemRoot),
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data!.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
   it("AC-3+AC-4: a failing check exits non-zero with SYSTEM-VS-04 and writes no set", async () => {

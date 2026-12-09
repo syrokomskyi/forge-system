@@ -183,6 +183,19 @@ export async function makeProduct(prefix = "forge-product-"): Promise<string> {
   return root;
 }
 
+/** Move a product fixture into the business control-plane products/ tree. */
+export async function moveProductIntoBusinessTree(
+  systemRoot: string,
+  productRoot: string,
+  productId: string,
+): Promise<string> {
+  const { mkdir, rename } = await import("node:fs/promises");
+  const target = path.join(systemRoot, "products", productId);
+  await mkdir(path.dirname(target), { recursive: true });
+  await rename(productRoot, target);
+  return target;
+}
+
 /** products.local.yaml entry pointing at an absolute product checkout. */
 export function localMapFor(entries: Record<string, string>, launcherArgv?: string[]): string {
   const folders = Object.entries(entries)

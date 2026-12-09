@@ -14,6 +14,7 @@ causes into work for the accountable product without cross-repo writes.</purpose
   <item>RFC-0028: exact committed queue topology and owning-session-only mutation</item>
   <item>RFC-0028: ownership-aware friction federation scan</item>
   <item>RFC-0028: reconcile cross-worktree reservation lifecycle and fail-closed evidence</item>
+  <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -35,6 +36,7 @@ import { commonGitDir } from "../../flow/registry.ts";
 import { branchExists, worktreeList } from "../../flow/git.ts";
 import { readReservations, reservationIsActive, type ReservationEntry } from "../../rfc/next-id.ts";
 import { withFlowLock } from "../../flow/locks.ts";
+import { resolveSystemProductCheckout } from "../business-roster.ts";
 import { assertSystemRepository, loadSystemMap } from "../repo.ts";
 import { briefFilePath, listTasks, taskFilePath } from "../task-store.ts";
 import { dispatchBriefFrontmatterSchema, systemTaskSchema, type SystemTask } from "../task-schemas.ts";
@@ -346,12 +348,16 @@ export async function runSystemFrictionScan(
 
     for (const product of map.products.products) {
       const seenFrictionIds = new Set<string>();
-      const folder = map.local?.folders?.[product.id];
-      if (!folder) {
-        diagnostics.push(diag("SYSTEM-FRICTION-04", "warning", `product '${product.id}' has no local folder — skipped`));
+      const resolution = await resolveSystemProductCheckout(root, io, product.id);
+      if (resolution.kind !== "resolved") {
+        diagnostics.push(diag(
+          "SYSTEM-FRICTION-04",
+          "warning",
+          `${resolution.kind === "error" ? resolution.message : resolution.reason} — skipped`,
+        ));
         continue;
       }
-      const productRoot = path.isAbsolute(folder) ? folder : path.resolve(map.root, folder);
+      const productRoot = resolution.productRoot;
       let checkoutPresent = false;
       try {
         checkoutPresent = (await io.stat(productRoot)).isDirectory;

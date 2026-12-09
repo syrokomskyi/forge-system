@@ -20,6 +20,7 @@ because a product cannot know the system's name.</purpose>
   <item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
   <item>RFC-1616: close r19 counterexamples CX-166 through CX-171</item>
   <history>RFC-1510</history>
+  <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -41,6 +42,7 @@ import {
   type OutboxProposal,
   outboxEntrySchema,
 } from "../outbox-schema.ts";
+import { resolveSystemProductCheckout } from "../business-roster.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap } from "../repo.ts";
 import { listTasks } from "../task-store.ts";
 import { createTask } from "./system-task-create.ts";
@@ -168,20 +170,18 @@ export async function runSystemOutboxScan(
     }
 
     for (const product of map.products.products) {
-      const folder = Object.prototype.hasOwnProperty.call(map.local?.folders ?? {}, product.id)
-        ? map.local!.folders[product.id]
-        : undefined;
-      if (folder === undefined) {
+      const resolution = await resolveSystemProductCheckout(root, io, product.id);
+      if (resolution.kind !== "resolved") {
         diagnostics.push(
           diag(
             "SYSTEM-OUTBOX-04",
             "warning",
-            `product '${product.id}' has no folder in system/products.local.yaml — skipped`,
+            `${resolution.kind === "error" ? resolution.message : resolution.reason} — skipped`,
           ),
         );
         continue;
       }
-      const productRoot = path.isAbsolute(folder) ? folder : path.resolve(map.root, folder);
+      const productRoot = resolution.productRoot;
 
       // A stale products.local.yaml folder must warn, not crash — the
       // channel refuses a nonexistent cwd before git ever runs.
@@ -196,7 +196,7 @@ export async function runSystemOutboxScan(
           diag(
             "SYSTEM-OUTBOX-04",
             "warning",
-            `product '${product.id}' names a local folder that does not exist: ${folder} — skipped`,
+            `product '${product.id}' names a local folder that does not exist: ${productRoot} — skipped`,
           ),
         );
         continue;

@@ -23,6 +23,7 @@ dispatch's product side is limited to opening the task branch and writing
   <item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
   <item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
   <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect; screen roster sibling paths as brief leaks.</item>
+  <item>RFC-0043: resolve outbox, friction and version-set product checkouts through the business roster.</item>
   <history>RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533</history>
 </CHANGE_SUMMARY>
 */
@@ -534,7 +535,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
         coverage: "operator",
         coverageNote:
           "ownership-aware friction federation scan — system-hub operators reconcile routed evidence before tasks dispatch (RFC-0028)",
-        reads: ["forge.yaml", "system/system.yaml", "system/products.yaml", "system/products.local.yaml", "system/edges.yaml", "queue/tasks/**", "queue/briefs/**", "<product>/.git/**", ".git/forge/rfc-reservations.yaml"],
+        reads: ["forge.yaml", "system/system.yaml", "system/products.yaml", "system/products.local.yaml", "system/business-products.yaml", "system/edges.yaml", "queue/tasks/**", "queue/briefs/**", "<product>/.git/**", ".git/forge/rfc-reservations.yaml"],
         writes: ["queue/tasks/**", "queue/briefs/**", ".git/forge/rfc-reservations.yaml", ".git/forge/rfc-reservations.lock", ".git/forge/system-friction-scan.lock"],
         flags: {
           create: { kind: "boolean", required: false, description: "Create missing proposed tasks." },
@@ -582,6 +583,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
           "system/products.yaml",
           "system/edges.yaml",
           "system/products.local.yaml",
+          "system/business-products.yaml",
           "queue/tasks/",
           "<product>/.git/**",
           ".git/forge/rfc-reservations.yaml",

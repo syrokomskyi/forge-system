@@ -24,6 +24,7 @@ file (DNA-106).</purpose>
   <item>RFC-1511: accept recorded products map in verified gate, guard folders lookup and exec edges (RFC-1511 review r1)</item>
   <item>RFC-1511: record KEY_DECISIONS for exported tag-schema regex and exec edge handling (RFC-1511 review r1)</item>
   <item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
+  <item>RFC-0043: resolve scenario product checkouts through the business roster.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -43,6 +44,7 @@ import type {
 import { git } from "../../flow/git.ts";
 import { RELEASE_TAG_SCHEMA_LINE } from "../../flow/release-tags.ts";
 import { runFlowScript } from "../../flow/scripts.ts";
+import { resolveSystemProductCheckout } from "../business-roster.ts";
 import { assertSystemRepository, loadScenarios, loadSystemMap, type SystemMap } from "../repo.ts";
 import {
   SYSTEM_VERSION_SETS_DIR,
@@ -322,22 +324,19 @@ export async function runSystemVersionSetRecord(
         );
         continue;
       }
-      const folder =
-        map.local !== null && Object.hasOwn(map.local.folders, product)
-          ? map.local.folders[product]
-          : undefined;
-      if (!folder) {
+      const resolution = await resolveSystemProductCheckout(root, io, product);
+      if (resolution.kind !== "resolved") {
         diagnostics.push(
           diag(
             "SYSTEM-VS-02",
             "error",
-            `product "${product}" has no local checkout — absent from system/products.local.yaml`,
-            `Map "${product}" to a local folder in system/products.local.yaml.`,
+            resolution.kind === "error" ? resolution.message : resolution.reason,
+            `Add "${product}" to the active business roster or map it in system/products.local.yaml.`,
           ),
         );
         continue;
       }
-      const productRoot = path.isAbsolute(folder) ? folder : path.join(root, folder);
+      const productRoot = resolution.productRoot;
       let isDir = false;
       try {
         isDir = (await io.stat(productRoot)).isDirectory;
@@ -349,8 +348,8 @@ export async function runSystemVersionSetRecord(
           diag(
             "SYSTEM-VS-02",
             "error",
-            `product "${product}" local folder does not exist: ${folder}`,
-            `Check out the ${product} repository at ${folder}.`,
+            `product "${product}" local folder does not exist: ${productRoot}`,
+            `Check out the ${product} repository at ${productRoot}.`,
           ),
         );
         continue;

@@ -27,7 +27,10 @@ import { runSystemOutboxScan } from "../handlers/system-outbox-scan.ts";
 import { listTasks } from "../task-store.ts";
 import { resolveIo } from "../../utils/io.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
+  moveProductIntoBusinessTree,
   makeContext,
   makeProduct,
   makeSystemRepo,
@@ -92,6 +95,29 @@ describe("system.outbox.scan", () => {
       verdict: "allowed",
       taskId: null,
     });
+  });
+
+
+  it("resolves product checkouts through the business roster", async () => {
+    const { systemRoot, alpha, beta } = await fixture();
+    const alphaInside = await moveProductIntoBusinessTree(systemRoot, alpha, "alpha");
+    const betaInside = await moveProductIntoBusinessTree(systemRoot, beta, "beta");
+    await writeFile(path.join(systemRoot, "forge.yaml"), BUSINESS_CONTROL_PLANE_YAML);
+    await writeFile(
+      path.join(systemRoot, "system/business-products.yaml"),
+      businessRosterFor({ alpha: "products/alpha", beta: "products/beta" }),
+    );
+    await writeFile(
+      path.join(systemRoot, "system/products.local.yaml"),
+      "schema: forge/system-products-local@1\nfolders: {}\n",
+    );
+    await commitFile(betaInside, "docs/outbox/OB-0001.yaml", ENTRY("OB-0001"));
+
+    const result = await runSystemOutboxScan(input(), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data!.proposals).toHaveLength(1);
+    expect(alphaInside).toContain("products/alpha");
   });
 
   it("AC-6: an entry living only in a dirty worktree is not listed", async () => {
