@@ -3,6 +3,14 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.3] — 2026-12-09
+
+### Fixed
+
+- Completed roster-aware system task lifecycle resolution: `system.task.status` and `system.task.collect` now use the same business-roster-first checkout resolution as dispatch, while `--mark-failed` remains reachable without a product checkout.
+- Dispatch brief leak screening now covers sibling paths known only through the business roster, including roster products absent from the federation product map.
+- Business control planes keep an explicit legacy `products.local.yaml` fallback for system-only products that are deliberately outside the managed-product roster.
+
 ## [2.0.2] — 2026-12-09
 
 ### Fixed
