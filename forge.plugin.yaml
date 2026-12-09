@@ -1,6 +1,6 @@
 schema: forge:plugin-manifest/v1
 id: forge-system
-version: 2.0.2
+version: 2.0.3
 forgeRange: "^11.0.0"
 capabilities:
   filesystem: readwrite
