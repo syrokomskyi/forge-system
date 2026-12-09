@@ -34,7 +34,8 @@ import type {
   ForgeRuntimeContext,
   WorkspaceIO,
 } from "../../types.ts";
-import { openFlowBranchCore } from "../../flow/handlers/flow-open.ts";
+import { openFlowBranchCore, runFlowOpen } from "../../flow/handlers/flow-open.ts";
+import { businessDiscoverySync } from "../../business/runtime.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } from "../repo.ts";
 import {
   listBusinessRosterProductPaths,
@@ -285,16 +286,65 @@ export async function runSystemTaskDispatch(
   let branch: string | null = null;
   let worktree: string | null = null;
   if (task !== null && productRoot !== null && briefContent !== null && errors() === 0) {
-    // dryRun forwards into openFlowBranchCore so the governed/branch checks a
-    // real dispatch would hit are exercised without creating anything.
-    const opened = await openFlowBranchCore(productRoot, io, {
-      kind: "task",
-      slug: task.slug,
-      brief: task.id,
-      owner: { kind: "task", id: task.id },
-      dryRun,
-      now: new Date(),
-    });
+    // RFC-0045 defect 3: inside business territory the product mutation must
+    // route through the central flow.open --product discipline (roster
+    // validation, sweep semantics, mid-operation refusal) — never through a
+    // direct in-process core call, which is legacy-hub semantics. Uncertain
+    // discovery fails closed as business territory (round-3 containment).
+    // Outside business territory the legacy system-hub path is unchanged.
+    const discovery = businessDiscoverySync(root);
+    const inBusinessTerritory = discovery.root !== null || discovery.uncertain;
+    let opened: Awaited<ReturnType<typeof openFlowBranchCore>>;
+    if (inBusinessTerritory) {
+      const central = await runFlowOpen(
+        {
+          argv: [],
+          flags: {
+            product: task.product,
+            kind: "task",
+            slug: task.slug,
+            owner: task.id,
+            brief: task.id,
+            ...(dryRun ? { "dry-run": true } : {}),
+          },
+        },
+        context,
+      );
+      if (central.data === undefined) {
+        opened = {
+          repoKind: "governed",
+          branch: null,
+          worktree: null,
+          base: "develop",
+          baseSha: null,
+          opened: false,
+          setup: null,
+          primaryMutations: [],
+          sweep: null,
+          pending: null,
+          diagnostics: [
+            refusal(
+              "SYSTEM-TASK-05",
+              "central flow.open returned no data — the dispatch cannot verify the open outcome",
+              "inspect flow.open --product " + task.product + " directly",
+            ),
+          ],
+        };
+      } else {
+        opened = central.data;
+      }
+    } else {
+      // dryRun forwards into openFlowBranchCore so the governed/branch checks a
+      // real dispatch would hit are exercised without creating anything.
+      opened = await openFlowBranchCore(productRoot, io, {
+        kind: "task",
+        slug: task.slug,
+        brief: task.id,
+        owner: { kind: "task", id: task.id },
+        dryRun,
+        now: new Date(),
+      });
+    }
     diagnostics.push(...opened.diagnostics);
     // An opened:false with empty diagnostics is the dry-run success shape;
     // in a real run any error diagnostic (incl. FLOW-OPEN-07 setup failure)

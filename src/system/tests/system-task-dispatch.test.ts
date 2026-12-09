@@ -414,7 +414,11 @@ Do not inspect products/beta while implementing this.
     expect(diagnostic?.message).toContain("folder of product 'beta'");
   });
 
-  it("a business control plane keeps the legacy folder fallback for system-only products absent from the roster", async () => {
+  it("a business control plane refuses dispatch to system-only products absent from the roster (RFC-0045 topology routing)", async () => {
+    // RFC-0045 defect 3 regression: the pre-fix shape dispatched through the
+    // legacy products.local fallback even when the business roster did not
+    // manage the product — a topology-blind mutation bypassing the central
+    // flow.open --product discipline. The honest outcome is a typed refusal.
     const { systemRoot } = await dispatchFixture({
       "forge.yaml": `profile: system
 business:
@@ -432,8 +436,11 @@ products: []
 
     const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
 
-    expect(result.exitCode).toBe(0);
-    expect(result.data?.dispatched).toBe(true);
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find((d) => d.severity === "error");
+    expect(diagnostic).toBeDefined();
+    expect(diagnostic?.ruleId).toMatch(/^(BIZ-TARGET|SYSTEM-TASK)/);
   });
 
   it("an inactive business-roster product refuses dispatch as SYSTEM-TASK-05", async () => {
