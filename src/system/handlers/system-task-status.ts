@@ -15,6 +15,7 @@ or unknown when the product repo cannot be read.</purpose>
   <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
   <item>RFC-1509: close RFC-1509 review r1 findings — mark-failed escape, open-error refusal, dry-run coverage</item>
   <item>RFC-1509: address RFC-1509 review r2 — mark-failed without product, journal-read warning, status map diagnostics, V-49 deviations</item>
+  <item>RFC-0043: skip product checkout probes for terminal integrated/verified/done tasks.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -109,7 +110,15 @@ export async function runSystemTaskStatus(
       productStatus: "not-dispatched",
       productMessage: null,
     };
-    if (task.dispatch !== null && task.state !== "cancelled") {
+    if (
+      task.dispatch !== null &&
+      (task.state === "integrated" || task.state === "verified" || task.state === "done")
+    ) {
+      // Terminal queue states already prove the integration transition. Do
+      // not re-scan the product checkout on every dashboard read — retired
+      // or protected members may be huge or deliberately unavailable.
+      row.productStatus = "integrated";
+    } else if (task.dispatch !== null && task.state !== "cancelled") {
       const resolution = await resolveSystemProductCheckout(root, io, task.product);
       if (resolution.kind === "error") {
         row.productStatus = "unknown";

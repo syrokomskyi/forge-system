@@ -164,6 +164,29 @@ describe("system.task.status", () => {
     expect(result.data?.tasks[0].productStatus).toBe("unknown");
   });
 
+
+  it("does not probe product checkouts for terminal integrated, verified, or done tasks", async () => {
+    const systemRoot = await makeSystemRepo({
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/products.local.yaml": localMapFor({ alpha: "/definitely/not/a/repo" }),
+      "queue/tasks/T-0001.yaml": taskYaml({
+        state: "verified",
+        dispatch: {
+          branch: "auto/task-260101-01-done",
+          worktree: "/gone",
+          baseCommit: "deadbeef",
+          dispatchedAt: "2026-01-01T00:00:00Z",
+        },
+      }),
+    });
+    const result = await runSystemTaskStatus(input({}), makeContext(systemRoot));
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.tasks[0].productStatus).toBe("integrated");
+    expect(result.data?.tasks[0].productMessage).toBeNull();
+  });
+
   it("an unreadable product repo reports unknown, not an error", async () => {
     const systemRoot = await makeSystemRepo({
       "system/system.yaml": VALID_SYSTEM_YAML,
