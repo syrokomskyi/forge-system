@@ -163,6 +163,29 @@ describe("system.friction.scan", () => {
     expect(result.data!.proposals[0].owner).toBe("alpha");
   });
 
+  it("reads direct business hub queue evidence from main when develop is absent", async () => {
+    const { systemRoot, alpha, beta } = await fixture();
+    await moveProductIntoBusinessTree(systemRoot, alpha, "alpha");
+    const betaInside = await moveProductIntoBusinessTree(systemRoot, beta, "beta");
+    await writeFile(path.join(systemRoot, "forge.yaml"), BUSINESS_CONTROL_PLANE_YAML);
+    await writeFile(
+      path.join(systemRoot, "system", "business-products.yaml"),
+      businessRosterFor({ alpha: "products/alpha", beta: "products/beta" }),
+    );
+    await writeFile(
+      path.join(systemRoot, "system", "products.local.yaml"),
+      "schema: forge/system-products-local@1\nfolders: {}\n",
+    );
+    await commitFile(betaInside, "docs/frictions/F-0032.yaml", FRICTION("F-0032", "alpha"));
+    await gitExec(systemRoot, ["branch", "-M", "main"]);
+    await gitExec(systemRoot, ["branch", "-D", "develop"]);
+
+    const result = await runSystemFrictionScan(input(), makeContext(systemRoot));
+
+    expect(result.data!.diagnostics.some((d) => d.ruleId === "SYSTEM-FRICTION-09")).toBe(false);
+    expect(result.data!.proposals.map((p) => p.friction)).toEqual(["F-0032"]);
+  });
+
   it("AC-1: worktree-only and repo-local frictions stay invisible", async () => {
     const { systemRoot, beta } = await fixture();
     await commitFile(beta, "docs/frictions/F-0001.yaml", FRICTION("F-0001", "alpha"));

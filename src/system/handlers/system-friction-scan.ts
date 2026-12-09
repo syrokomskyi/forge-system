@@ -16,6 +16,7 @@ causes into work for the accountable product without cross-repo writes.</purpose
   <item>RFC-0028: reconcile cross-worktree reservation lifecycle and fail-closed evidence</item>
   <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
   <item>RFC-0043: batch committed friction-record reads through one verifier git grep consult.</item>
+  <item>RFC-0043: read committed hub and product evidence from topology-appropriate branches.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -38,6 +39,7 @@ import { branchExists, worktreeList } from "../../flow/git.ts";
 import { readReservations, reservationIsActive, type ReservationEntry } from "../../rfc/next-id.ts";
 import { withFlowLock } from "../../flow/locks.ts";
 import { resolveSystemProductCheckout } from "../business-roster.ts";
+import { committedEvidenceRef } from "../committed-evidence.ts";
 import { assertSystemRepository, loadSystemMap } from "../repo.ts";
 import { briefFilePath, listTasks, taskFilePath } from "../task-store.ts";
 import { dispatchBriefFrontmatterSchema, systemTaskSchema, type SystemTask } from "../task-schemas.ts";
@@ -138,8 +140,8 @@ async function assessBrief(root: string, io: Parameters<typeof listTasks>[1], ta
   return assessBriefContent(await io.readFile(file), task);
 }
 
-async function assessCommittedBrief(root: string, task: SystemTask): Promise<BriefAssessment | "unreadable"> {
-  const shown = await verifierGit(root, ["show", `develop:queue/briefs/${task.id}.md`]);
+async function assessCommittedBrief(root: string, task: SystemTask, evidenceRef: string): Promise<BriefAssessment | "unreadable"> {
+  const shown = await verifierGit(root, ["show", `${evidenceRef}:queue/briefs/${task.id}.md`]);
   if (shown.exitCode !== 0) return "unreadable";
   return assessBriefContent(shown.stdout, task);
 }
@@ -148,8 +150,8 @@ function diag(ruleId: string, severity: Diagnostic["severity"], message: string,
   return fixHint ? { ruleId, severity, message, fixHint } : { ruleId, severity, message };
 }
 
-async function committedDirectoryState(root: string, rel: string): Promise<"absent" | "directory" | "noncanonical" | "unreadable"> {
-  const shown = await verifierGit(root, ["ls-tree", "develop", rel]);
+async function committedDirectoryState(root: string, rel: string, evidenceRef: string): Promise<"absent" | "directory" | "noncanonical" | "unreadable"> {
+  const shown = await verifierGit(root, ["ls-tree", evidenceRef, rel]);
   if (shown.exitCode !== 0) return "unreadable";
   const row = shown.stdout.split("\n").find((line) => line.trim() !== "");
   if (row === undefined) return "absent";
@@ -166,10 +168,11 @@ async function committedDirectoryState(root: string, rel: string): Promise<"abse
 async function readCommittedFrictionFiles(
   root: string,
   rels: readonly string[],
+  evidenceRef: string,
 ): Promise<{ files: Map<string, string> | null; unreadable: boolean }> {
   const files = new Map<string, string>();
   if (rels.length === 0) return { files, unreadable: false };
-  const grep = await verifierGit(root, ["grep", "-n", "-E", "^", "develop", "--", "docs/frictions/"]);
+  const grep = await verifierGit(root, ["grep", "-n", "-E", "^", evidenceRef, "--", "docs/frictions/"]);
   if (grep.exitCode !== 0) return { files: null, unreadable: true };
   const lines = new Map<string, (string | undefined)[]>(rels.map((rel) => [rel, []]));
   const ordered = [...rels].sort((a, b) => b.length - a.length);
@@ -177,7 +180,7 @@ async function readCommittedFrictionFiles(
     if (line === "") continue;
     let matched = false;
     for (const rel of ordered) {
-      const prefix = `develop:${rel}:`;
+      const prefix = `${evidenceRef}:${rel}:`;
       if (!line.startsWith(prefix)) continue;
       const rest = line.slice(prefix.length);
       const match = /^(\d+):([\s\S]*)$/.exec(rest);
@@ -196,11 +199,11 @@ async function readCommittedFrictionFiles(
   return { files, unreadable: false };
 }
 
-async function listDevelopTasks(root: string): Promise<{ tasks: SystemTask[]; diagnostics: Diagnostic[] }> {
+async function listDevelopTasks(root: string, evidenceRef: string): Promise<{ tasks: SystemTask[]; diagnostics: Diagnostic[] }> {
   const diagnostics: Diagnostic[] = [];
   const tasks: SystemTask[] = [];
   for (const rel of ["queue/tasks", "queue/briefs"]) {
-    const state = await committedDirectoryState(root, rel);
+    const state = await committedDirectoryState(root, rel, evidenceRef);
     if (state === "noncanonical" || state === "unreadable") {
       diagnostics.push(diag(
         "SYSTEM-FRICTION-09",
@@ -211,7 +214,7 @@ async function listDevelopTasks(root: string): Promise<{ tasks: SystemTask[]; di
     }
   }
   if (diagnostics.some((d) => d.severity === "error")) return { tasks, diagnostics };
-  const tree = await verifierGit(root, ["ls-tree", "-r", "--name-only", "develop", "queue/tasks/"]);
+  const tree = await verifierGit(root, ["ls-tree", "-r", "--name-only", evidenceRef, "queue/tasks/"]);
   if (tree.exitCode !== 0) {
     diagnostics.push(diag(
       "SYSTEM-FRICTION-09",
@@ -233,7 +236,7 @@ async function listDevelopTasks(root: string): Promise<{ tasks: SystemTask[]; di
       continue;
     }
     const id = canonical[1]!;
-    const shown = await verifierGit(root, ["show", `develop:${rel}`]);
+    const shown = await verifierGit(root, ["show", `${evidenceRef}:${rel}`]);
     if (shown.exitCode !== 0) {
       diagnostics.push(diag("SYSTEM-FRICTION-09", "error", `committed task ${rel} cannot be read — routing dedupe is unprovable`));
       continue;
@@ -362,7 +365,8 @@ export async function runSystemFrictionScan(
   if (map !== null) {
     const listed = await listTasks(root, io);
     diagnostics.push(...listed.diagnostics);
-    const committed = await listDevelopTasks(root);
+    const hubEvidenceRef = await committedEvidenceRef(root, io);
+    const committed = await listDevelopTasks(root, hubEvidenceRef);
     diagnostics.push(...committed.diagnostics);
     const byTaskId = mergeTaskEvidence(committed.tasks, listed.tasks, diagnostics);
     const allTasks = [...byTaskId.values()];
@@ -398,6 +402,7 @@ export async function runSystemFrictionScan(
         continue;
       }
       const productRoot = resolution.productRoot;
+      const productEvidenceRef = await committedEvidenceRef(productRoot, io);
       let checkoutPresent = false;
       try {
         checkoutPresent = (await io.stat(productRoot)).isDirectory;
@@ -408,7 +413,7 @@ export async function runSystemFrictionScan(
         diagnostics.push(diag("SYSTEM-FRICTION-04", "warning", `product '${product.id}' local checkout is unavailable — skipped`));
         continue;
       }
-      const legacyTree = await verifierGit(productRoot, ["ls-tree", "--name-only", "develop", "--", LEGACY_FRICTION_FILE]);
+      const legacyTree = await verifierGit(productRoot, ["ls-tree", "--name-only", productEvidenceRef, "--", LEGACY_FRICTION_FILE]);
       if (legacyTree.exitCode !== 0) {
         diagnostics.push(diag(
           "SYSTEM-FRICTION-03",
@@ -419,7 +424,7 @@ export async function runSystemFrictionScan(
         continue;
       }
       const legacyPresent = legacyTree.stdout.split("\n").map((line) => line.trim()).includes(LEGACY_FRICTION_FILE);
-      const legacyShown = legacyPresent ? await verifierGit(productRoot, ["show", `develop:${LEGACY_FRICTION_FILE}`]) : null;
+      const legacyShown = legacyPresent ? await verifierGit(productRoot, ["show", `${productEvidenceRef}:${LEGACY_FRICTION_FILE}`]) : null;
       if (legacyPresent && legacyShown !== null && legacyShown.exitCode !== 0) {
         diagnostics.push(diag(
           "SYSTEM-FRICTION-03",
@@ -447,7 +452,7 @@ export async function runSystemFrictionScan(
           continue;
         }
       }
-      const frictionRootState = await committedDirectoryState(productRoot, "docs/frictions");
+      const frictionRootState = await committedDirectoryState(productRoot, "docs/frictions", productEvidenceRef);
       if (frictionRootState === "noncanonical" || frictionRootState === "unreadable") {
         diagnostics.push(diag(
           "SYSTEM-FRICTION-05",
@@ -457,7 +462,7 @@ export async function runSystemFrictionScan(
         ));
         continue;
       }
-      const tree = await verifierGit(productRoot, ["ls-tree", "-r", "--name-only", "develop", "docs/frictions/"]);
+      const tree = await verifierGit(productRoot, ["ls-tree", "-r", "--name-only", productEvidenceRef, "docs/frictions/"]);
       if (tree.exitCode !== 0) {
         diagnostics.push(diag(
           "SYSTEM-FRICTION-03",
@@ -468,7 +473,7 @@ export async function runSystemFrictionScan(
         continue;
       }
       const rels = tree.stdout.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("docs/frictions/") && !l.endsWith("/"));
-      const committedFiles = await readCommittedFrictionFiles(productRoot, rels);
+      const committedFiles = await readCommittedFrictionFiles(productRoot, rels, productEvidenceRef);
       if (committedFiles.unreadable || committedFiles.files === null) {
         diagnostics.push(diag(
           "SYSTEM-FRICTION-03",
@@ -539,7 +544,7 @@ export async function runSystemFrictionScan(
           taskId: existingTask?.id ?? null,
         };
         if (existingTask && initialCommittedTaskIds.has(existingTask.id)) {
-          const committedBrief = await assessCommittedBrief(root, existingTask);
+          const committedBrief = await assessCommittedBrief(root, existingTask, hubEvidenceRef);
           if (committedBrief !== "valid") {
             diagnostics.push(diag(
               "SYSTEM-FRICTION-10",
@@ -602,7 +607,7 @@ export async function runSystemFrictionScan(
         await withFlowLock(path.join(common, "forge/system-friction-scan.lock"), { waitMs: 5_000, staleMs: 30_000, heartbeatMs: 5_000 }, async (lease) => {
           const refreshed = await listTasks(root, io);
           diagnostics.push(...refreshed.diagnostics);
-          const refreshedCommitted = await listDevelopTasks(root);
+          const refreshedCommitted = await listDevelopTasks(root, hubEvidenceRef);
           diagnostics.push(...refreshedCommitted.diagnostics);
           if (diagnostics.some((d) => d.severity === "error")) return;
           const localTaskIds = new Set(refreshed.tasks.map((task) => task.id));
@@ -655,7 +660,7 @@ export async function runSystemFrictionScan(
             if (currentTask !== null) {
               candidate.proposal.taskId = currentTask.id;
               if (committedTaskIds.has(currentTask.id)) {
-                const committedBrief = await assessCommittedBrief(root, currentTask);
+                const committedBrief = await assessCommittedBrief(root, currentTask, hubEvidenceRef);
                 if (committedBrief !== "valid") {
                   diagnostics.push(diag(
                     "SYSTEM-FRICTION-10",

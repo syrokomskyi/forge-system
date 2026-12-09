@@ -164,6 +164,11 @@ async function readBusinessControlPlane(
   };
 }
 
+/** Whether the root is a valid direct business control plane. */
+export async function isBusinessControlPlane(root: string, io: WorkspaceIO): Promise<boolean> {
+  return (await readBusinessControlPlane(root, io)).kind === "valid";
+}
+
 /** Repository-relative managed-product container for a business control plane. */
 export async function businessControlPlaneProductsDir(
   root: string,
