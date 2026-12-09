@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.2] — 2026-12-09
+
+### Fixed
+
+- `system.task.dispatch` now resolves managed-product checkouts through the business control plane's `forge/business-roster@1` roster before falling back to legacy `system/products.local.yaml` folders. The roster is authoritative in business mode, inactive or escaping product targets fail closed as SYSTEM-TASK-05, and legacy standalone system hubs keep their existing behavior.
+
 ## [2.0.1] — 2026-12-08
 
 ### Fixed
