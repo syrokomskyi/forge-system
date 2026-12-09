@@ -15,6 +15,7 @@ causes into work for the accountable product without cross-repo writes.</purpose
   <item>RFC-0028: ownership-aware friction federation scan</item>
   <item>RFC-0028: reconcile cross-worktree reservation lifecycle and fail-closed evidence</item>
   <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
+  <item>RFC-0043: batch committed friction-record reads through one verifier git grep consult.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -154,6 +155,45 @@ async function committedDirectoryState(root: string, rel: string): Promise<"abse
   if (row === undefined) return "absent";
   const type = row.split(/\s+/, 3)[1];
   return type === "tree" ? "directory" : "noncanonical";
+}
+
+/**
+ * Read every committed friction record in one verifier-git consult. Per-file
+ * `show` reads re-judge large product repositories once per record; friction
+ * federation scans otherwise scale linearly with repository size even though
+ * the evidence is one immutable tree.
+ */
+async function readCommittedFrictionFiles(
+  root: string,
+  rels: readonly string[],
+): Promise<{ files: Map<string, string> | null; unreadable: boolean }> {
+  const files = new Map<string, string>();
+  if (rels.length === 0) return { files, unreadable: false };
+  const grep = await verifierGit(root, ["grep", "-n", "-E", "^", "develop", "--", "docs/frictions/"]);
+  if (grep.exitCode !== 0) return { files: null, unreadable: true };
+  const lines = new Map<string, (string | undefined)[]>(rels.map((rel) => [rel, []]));
+  const ordered = [...rels].sort((a, b) => b.length - a.length);
+  for (const line of grep.stdout.split("\n")) {
+    if (line === "") continue;
+    let matched = false;
+    for (const rel of ordered) {
+      const prefix = `develop:${rel}:`;
+      if (!line.startsWith(prefix)) continue;
+      const rest = line.slice(prefix.length);
+      const match = /^(\d+):([\s\S]*)$/.exec(rest);
+      if (match === null) return { files: null, unreadable: true };
+      const row = lines.get(rel)!;
+      row[Number(match[1]) - 1] = match[2];
+      matched = true;
+      break;
+    }
+    if (!matched) return { files: null, unreadable: true };
+  }
+  for (const [rel, row] of lines) {
+    const max = row.length;
+    files.set(rel, Array.from({ length: max }, (_, index) => row[index] ?? "").join("\n"));
+  }
+  return { files, unreadable: false };
 }
 
 async function listDevelopTasks(root: string): Promise<{ tasks: SystemTask[]; diagnostics: Diagnostic[] }> {
@@ -427,9 +467,20 @@ export async function runSystemFrictionScan(
         ));
         continue;
       }
-      for (const rel of tree.stdout.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("docs/frictions/") && !l.endsWith("/"))) {
-        const shown = await verifierGit(productRoot, ["show", `develop:${rel}`]);
-        if (shown.exitCode !== 0) {
+      const rels = tree.stdout.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("docs/frictions/") && !l.endsWith("/"));
+      const committedFiles = await readCommittedFrictionFiles(productRoot, rels);
+      if (committedFiles.unreadable || committedFiles.files === null) {
+        diagnostics.push(diag(
+          "SYSTEM-FRICTION-03",
+          "error",
+          `product '${product.id}' committed friction records are unreadable on develop — skipped`,
+          "Repair the product committed git evidence surface; a present checkout is never treated as an unavailable product.",
+        ));
+        continue;
+      }
+      for (const rel of rels) {
+        const content = committedFiles.files.get(rel);
+        if (content === undefined) {
           diagnostics.push(
             diag(
               "SYSTEM-FRICTION-03",
@@ -443,7 +494,7 @@ export async function runSystemFrictionScan(
         let entry: FrictionEntry | null = null;
         let malformed = false;
         try {
-          const parsed = frictionEntrySchema.safeParse(YAML.parse(shown.stdout));
+          const parsed = frictionEntrySchema.safeParse(YAML.parse(content));
           if (parsed.success) entry = parsed.data;
           else malformed = true;
         } catch {
