@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.6] — 2026-12-09
+
+### Fixed
+
+- `system.friction.scan` now resolves committed evidence branches by repository topology: session-mode products continue to use `develop`, while a direct business control plane reads its hub queue evidence from `main` when no `develop` branch exists. This removes the false unreadable-queue errors in direct business roots.
+
 ## [2.0.5] — 2026-12-09
 
 ### Fixed
