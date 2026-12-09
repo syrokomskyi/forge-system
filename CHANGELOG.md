@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.4] — 2026-12-09
+
+### Fixed
+
+- `system.outbox.scan`, `system.friction.scan`, and `system.versionset.record` now resolve managed-product checkouts through the business roster before the legacy `products.local.yaml` fallback, so federation evidence collection works in the business control-plane `products/<id>` topology.
+
 ## [2.0.3] — 2026-12-09
 
 ### Fixed
