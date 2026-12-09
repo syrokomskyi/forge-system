@@ -35,7 +35,6 @@ import type {
   WorkspaceIO,
 } from "../../types.ts";
 import { openFlowBranchCore, runFlowOpen } from "../../flow/handlers/flow-open.ts";
-import { businessDiscoverySync } from "../../business/runtime.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } from "../repo.ts";
 import {
   listBusinessRosterProductPaths,
@@ -292,9 +291,41 @@ export async function runSystemTaskDispatch(
     // direct in-process core call, which is legacy-hub semantics. Uncertain
     // discovery fails closed as business territory (round-3 containment).
     // Outside business territory the legacy system-hub path is unchanged.
-    const discovery = businessDiscoverySync(root);
+    // The discovery module is imported lazily: it rides a forge internal
+    // subpath introduced with this routing contract, so a host forge older
+    // than the paired release cannot resolve it. Degrading with a typed
+    // refusal keeps the rest of the plugin loadable there instead of failing
+    // the whole plugin load — the peer range honestly covers every command
+    // except this one, which names the required runtime precisely.
+    let discovery: import("../../business/runtime.ts").BusinessDiscovery | null = null;
+    let discoveryUnavailable = false;
+    try {
+      discovery = (await import("../../business/runtime.ts")).businessDiscoverySync(root);
+    } catch {
+      discoveryUnavailable = true;
+    }
     let opened: Awaited<ReturnType<typeof openFlowBranchCore>>;
-    if (discovery.uncertain) {
+    if (discoveryUnavailable) {
+      opened = {
+        repoKind: "governed",
+        branch: null,
+        worktree: null,
+        base: "develop",
+        baseSha: null,
+        opened: false,
+        setup: null,
+        primaryMutations: [],
+        sweep: null,
+        pending: null,
+        diagnostics: [
+          refusal(
+            "SYSTEM-TASK-05",
+            "the installed forge runtime does not carry business-territory discovery — dispatch requires the paired forge release (>= 11.0.6)",
+            "upgrade @warpgogol/forge to the paired release before dispatching",
+          ),
+        ],
+      };
+    } else if (discovery!.uncertain) {
       // Fail-closed containment on ANY uncertainty: the central surface
       // re-discovers through the strict async loader, which returns null
       // when a malformed intermediate forge.yaml shadows even a valid
@@ -320,7 +351,7 @@ export async function runSystemTaskDispatch(
           ),
         ],
       };
-    } else if (discovery.root !== null) {
+    } else if (discovery!.root !== null) {
       const central = await runFlowOpen(
         {
           argv: [],

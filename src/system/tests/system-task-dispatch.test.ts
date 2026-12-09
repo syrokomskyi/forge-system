@@ -445,6 +445,37 @@ business:
     expect(diagnostic).toBeDefined();
   });
 
+  it("a control-plane declaration failing full manifest validation refuses instead of delegating (round-3 F4)", async () => {
+    // schema+role match but mode is wrong — the strict async loader rejects
+    // such a manifest, so honouring it as proven would split the two
+    // discovery implementations and route the mutation into the hub.
+    const { systemRoot } = await dispatchFixture({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: session
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+    });
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    // Fail-closed at whichever layer fires first: roster resolution rejects
+    // the invalid manifest directly, and the discovery strictness parity
+    // (schema+role match, full validation fails) backstops the open path.
+    const diagnostic = result.data?.diagnostics.find(
+      (d) =>
+        d.ruleId === "SYSTEM-TASK-05" &&
+        (d.message.includes("uncertain") || d.message.includes("invalid forge/business@1")),
+    );
+    expect(diagnostic).toBeDefined();
+  });
+
   it("business roster resolution wins over a conflicting legacy products.local folder", async () => {
     const productOutside = await makeProduct();
     const { mkdtemp, mkdir, rename } = await import("node:fs/promises");
