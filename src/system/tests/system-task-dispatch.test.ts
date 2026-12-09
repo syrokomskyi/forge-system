@@ -405,6 +405,46 @@ business:
     expect(diagnostic).toBeDefined();
   });
 
+  it("uncertain discovery below a valid enclosing control plane still refuses (containment ordering)", async () => {
+    // Round-2 N1 regression: a malformed intermediate forge.yaml can shadow
+    // even a proven enclosing control plane for the strict async discovery
+    // the central surface uses — delegation would then mutate the hub.
+    const { systemRoot: outerRoot } = await dispatchFixture({
+      "forge.yaml": `profile: system
+business:
+  role: managed-product
+`,
+    });
+    const { mkdtemp, mkdir, rename, writeFile } = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const controlPlane = await mkdtemp(path.join(os.tmpdir(), "dispatch-cp-"));
+    await writeFile(
+      path.join(controlPlane, "forge.yaml"),
+      `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+    );
+    const nested = path.join(controlPlane, "nested-hub");
+    await mkdir(path.dirname(nested), { recursive: true });
+    await rename(outerRoot, nested);
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(nested));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find(
+      (d) => d.ruleId === "SYSTEM-TASK-05" && d.message.includes("uncertain"),
+    );
+    expect(diagnostic).toBeDefined();
+  });
+
   it("business roster resolution wins over a conflicting legacy products.local folder", async () => {
     const productOutside = await makeProduct();
     const { mkdtemp, mkdir, rename } = await import("node:fs/promises");

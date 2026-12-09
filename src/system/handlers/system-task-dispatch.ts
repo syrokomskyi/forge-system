@@ -294,11 +294,13 @@ export async function runSystemTaskDispatch(
     // Outside business territory the legacy system-hub path is unchanged.
     const discovery = businessDiscoverySync(root);
     let opened: Awaited<ReturnType<typeof openFlowBranchCore>>;
-    if (discovery.uncertain && discovery.root === null) {
-      // Fail-closed containment: discovery cannot prove whether this hub
-      // sits inside business territory, and the central surface itself
-      // treats an undiscovered root as non-business — delegating would
-      // mutate the hub checkout as the open target. Refuse instead.
+    if (discovery.uncertain) {
+      // Fail-closed containment on ANY uncertainty: the central surface
+      // re-discovers through the strict async loader, which returns null
+      // when a malformed intermediate forge.yaml shadows even a valid
+      // enclosing control plane — delegating would then treat the hub
+      // itself as the open target. Uncertainty anywhere on the walk means
+      // the territory state must be repaired before dispatch.
       opened = {
         repoKind: "governed",
         branch: null,

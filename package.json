@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Forge first-party plugin \u2014 the system (Sternsystem) stack profile and system validators.",
+  "description": "Forge first-party plugin — the system (Sternsystem) stack profile and system validators.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/syrokomskyi/forge-system.git"
