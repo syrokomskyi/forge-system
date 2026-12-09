@@ -92,6 +92,43 @@ allowed:
 forbidden: []
 `;
 
+/** A minimal business-control-plane forge.yaml fixture with profile system. */
+export const BUSINESS_CONTROL_PLANE_YAML = `schema: forge/workspace@1
+id: demo-business
+profile: system
+controlPlane:
+  schema: forge/control-plane@1
+  plugin: "@warpgogol/forge-system"
+  systemId: demo-system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: 11.0.4
+  productsDir: products
+  roster: system/business-products.yaml
+`;
+
+/** forge/business-roster@1 fixture. Values may be a path or path+status. */
+export function businessRosterFor(
+  entries: Record<string, string | { path: string; status?: "active" | "frozen" | "extracted" }>,
+): string {
+  const products = Object.entries(entries)
+    .map(([id, value]) => {
+      const entry = typeof value === "string" ? { path: value } : value;
+      return `  - id: ${id}
+    path: ${JSON.stringify(entry.path)}
+    remote: null
+    profile: product
+    status: ${entry.status ?? "active"}`;
+    })
+    .join("\n");
+  return `schema: forge/business-roster@1
+products:
+${products}
+`;
+}
+
 /**
  * A fully valid repository: all three map files plus a products.local.yaml
  * mapping both products to existing folders (created via .gitkeep entries).

@@ -18,8 +18,6 @@ or unknown when the product repo cannot be read.</purpose>
 </CHANGE_SUMMARY>
 */
 
-import path from "node:path";
-
 import { resolveIo } from "../../utils/io.ts";
 import type {
   Diagnostic,
@@ -29,6 +27,7 @@ import type {
 } from "../../types.ts";
 import { collectFlowStatus } from "../../flow/handlers/flow-status.ts";
 import { commonGitDir, readJournal } from "../../flow/registry.ts";
+import { resolveSystemProductCheckout } from "../business-roster.ts";
 import { assertSystemRepository, loadSystemMap } from "../repo.ts";
 import type { SystemTask } from "../task-schemas.ts";
 import { listTasks, readTask } from "../task-store.ts";
@@ -98,6 +97,7 @@ export async function runSystemTaskStatus(
   }
 
   const rows: TaskStatusRow[] = [];
+  const reportedCheckoutErrors = new Set<string>();
   for (const task of tasks) {
     const row: TaskStatusRow = {
       id: task.id,
@@ -110,18 +110,29 @@ export async function runSystemTaskStatus(
       productMessage: null,
     };
     if (task.dispatch !== null && task.state !== "cancelled") {
-      const folders = map?.local?.folders ?? {};
-      const folder = Object.prototype.hasOwnProperty.call(folders, task.product)
-        ? folders[task.product]
-        : undefined;
-      if (folder === undefined || map === null) {
+      const resolution = await resolveSystemProductCheckout(root, io, task.product);
+      if (resolution.kind === "error") {
+        row.productStatus = "unknown";
+        row.productMessage = resolution.message;
+        if (!reportedCheckoutErrors.has(resolution.message)) {
+          reportedCheckoutErrors.add(resolution.message);
+          diagnostics.push({
+            ruleId: "SYSTEM-TASK-05",
+            severity: "error",
+            message: resolution.message,
+            ...(resolution.fixHint ? { fixHint: resolution.fixHint } : {}),
+          });
+        }
+      } else if (resolution.kind === "none" || map === null) {
         row.productStatus = "unknown";
         row.productMessage =
           map === null
             ? "system map failed to load — see diagnostics"
-            : "no products.local.yaml folder for this product";
+            : resolution.kind === "none"
+              ? resolution.reason
+              : "product checkout is unresolvable";
       } else {
-        const productRoot = path.isAbsolute(folder) ? folder : path.resolve(root, folder);
+        const productRoot = resolution.productRoot;
         try {
           const status = await collectFlowStatus(productRoot, io);
           const entry = status.data.branches.find(

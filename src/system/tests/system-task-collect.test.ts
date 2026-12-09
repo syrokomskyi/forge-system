@@ -29,6 +29,8 @@ import { runSystemTaskCollect } from "../handlers/system-task-collect.ts";
 import { runSystemTaskDispatch } from "../handlers/system-task-dispatch.ts";
 import { readTask } from "../task-store.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
   makeContext,
   makeProduct,
@@ -99,6 +101,37 @@ describe("system.task.collect", () => {
     expect(task!.report).toBe("queue/reports/T-0001.yaml");
     const copied = await readFile(path.join(systemRoot, "queue/reports/T-0001.yaml"), "utf8");
     expect(copied).toContain("outcome: done");
+  });
+
+
+  it("collects a report when the product checkout is resolved through the business roster", async () => {
+    const productOutside = await makeProduct();
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": BUSINESS_CONTROL_PLANE_YAML,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": businessRosterFor({ alpha: "products/alpha" }),
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+    const { mkdir, rename } = await import("node:fs/promises");
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+
+    const dispatched = await runSystemTaskDispatch(
+      input({ task: "T-0001" }),
+      makeContext(systemRoot),
+    );
+    if (!dispatched.data?.dispatched) {
+      throw new Error(`fixture dispatch failed: ${JSON.stringify(dispatched.data?.diagnostics)}`);
+    }
+    await writeReport(dispatched.data.worktree!);
+    const result = await runSystemTaskCollect(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.state).toBe("reported");
   });
 
   it("AC-13: a missing report refuses SYSTEM-TASK-07 unless --mark-failed", async () => {

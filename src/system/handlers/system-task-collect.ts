@@ -35,6 +35,7 @@ import type {
   WorkspaceIO,
 } from "../../types.ts";
 import { commonGitDir, readJournal } from "../../flow/registry.ts";
+import { resolveSystemProductCheckout } from "../business-roster.ts";
 import { assertSystemRepository, loadSystemMap, type SystemMap } from "../repo.ts";
 import { taskReportSchema, type SystemTask } from "../task-schemas.ts";
 import { readTask, reportFilePath, writeTask } from "../task-store.ts";
@@ -148,22 +149,19 @@ export async function runSystemTaskCollect(
   let productRoot: string | null = null;
   let productCommon: string | null = null;
   if (task !== null && map !== null && (diagnostics.every((d) => d.severity !== "error") || canMarkFailed)) {
-    const folder = Object.prototype.hasOwnProperty.call(map.local?.folders ?? {}, task.product)
-      ? map.local!.folders[task.product]
-      : undefined;
-    if (folder === undefined && task.state === "dispatched" && !canMarkFailed) {
-      diagnostics.push(
-        refusal(
-          "SYSTEM-TASK-05",
-          `product '${task.product}' has no folder in system/products.local.yaml`,
-        ),
-      );
-    } else if (folder !== undefined) {
-      productRoot = path.isAbsolute(folder) ? folder : path.resolve(root, folder);
-      try {
-        productCommon = await commonGitDir(io, productRoot);
-      } catch {
-        productCommon = null;
+    if (!canMarkFailed) {
+      const resolution = await resolveSystemProductCheckout(root, io, task.product);
+      if (resolution.kind === "error") {
+        diagnostics.push(refusal("SYSTEM-TASK-05", resolution.message, resolution.fixHint));
+      } else if (resolution.kind === "none" && task.state === "dispatched") {
+        diagnostics.push(refusal("SYSTEM-TASK-05", resolution.reason));
+      } else if (resolution.kind === "resolved") {
+        productRoot = resolution.productRoot;
+        try {
+          productCommon = await commonGitDir(io, productRoot);
+        } catch {
+          productCommon = null;
+        }
       }
     }
     // A reported task whose product git dir cannot be read would stall

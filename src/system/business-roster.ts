@@ -1,12 +1,18 @@
 /*
 <MODULE_CONTRACT>
-<purpose>RFC-0043 business-roster product resolution for system task dispatch. In a business control plane the roster is the authority for managed-product checkout paths; legacy system hubs keep products.local.yaml resolution in the caller.</purpose>
+<purpose>RFC-0043 system-product checkout resolution. In a business control
+plane the forge/business-roster@1 roster is authoritative for active managed
+products; products absent from the roster may still resolve through the
+legacy system/products.local.yaml map so system-only hubs and migration-era
+members remain operable. Legacy standalone system hubs keep products.local.yaml
+resolution unchanged.</purpose>
 <non-goals>
   <item>No federation edge evaluation and no lifecycle mutation — resolution only.</item>
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
   <item>RFC-0043: resolve managed-product dispatch targets through the business roster.</item>
+  <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -15,6 +21,7 @@ import YAML from "yaml";
 import { z } from "zod";
 
 import type { WorkspaceIO } from "../types.ts";
+import { loadSystemMap } from "./repo.ts";
 import { SYSTEM_ID_PATTERN } from "./schemas.ts";
 
 const businessManifestSchema = z
@@ -46,9 +53,13 @@ const businessRosterSchema = z
   })
   .strict();
 
-export type BusinessRosterProductResolution =
-  | { kind: "not-business" }
-  | { kind: "resolved"; productRoot: string }
+export type SystemProductCheckoutResolution =
+  | {
+      kind: "resolved";
+      productRoot: string;
+      source: "business-roster" | "products-local";
+    }
+  | { kind: "none"; reason: string }
   | { kind: "error"; message: string; fixHint?: string };
 
 function schemaIssues(error: { issues: { path: PropertyKey[]; message: string }[] }): string {
@@ -66,22 +77,25 @@ function insideRoot(root: string, rel: string): string | null {
   return resolved;
 }
 
-/**
- * Resolve a managed product through forge/business-roster@1 when `root` is a
- * business control plane. Returns `not-business` for legacy standalone system
- * hubs so the caller can keep its products.local.yaml behavior.
- */
-export async function resolveBusinessRosterProduct(
+type BusinessControlPlane =
+  | { kind: "none" }
+  | { kind: "invalid"; message: string; fixHint?: string }
+  | {
+      kind: "valid";
+      rosterPath: string;
+      products: z.infer<typeof businessRosterEntrySchema>[];
+    };
+
+async function readBusinessControlPlane(
   root: string,
   io: WorkspaceIO,
-  productId: string,
-): Promise<BusinessRosterProductResolution> {
+): Promise<BusinessControlPlane> {
   const forgeYaml = path.join(root, "forge.yaml");
   let doc: unknown;
   try {
     doc = YAML.parse(await io.readFile(forgeYaml));
   } catch {
-    return { kind: "not-business" };
+    return { kind: "none" };
   }
   const business =
     doc !== null && typeof doc === "object" && !Array.isArray(doc)
@@ -94,15 +108,15 @@ export async function resolveBusinessRosterProduct(
     Array.isArray(business) ||
     (business as Record<string, unknown>)["schema"] !== "forge/business@1"
   ) {
-    return { kind: "not-business" };
+    return { kind: "none" };
   }
 
   const manifest = businessManifestSchema.safeParse(business);
   if (!manifest.success) {
     return {
-      kind: "error",
+      kind: "invalid",
       message: `invalid forge/business@1 in forge.yaml: ${schemaIssues(manifest.error)}`,
-      fixHint: "repair the business control-plane block before dispatching system tasks",
+      fixHint: "repair the business control-plane block before resolving system task products",
     };
   }
 
@@ -110,16 +124,16 @@ export async function resolveBusinessRosterProduct(
   const rosterPath = insideRoot(root, rosterRel);
   if (rosterPath === null) {
     return {
-      kind: "error",
+      kind: "invalid",
       message: `business roster path escapes the control plane: ${rosterRel}`,
       fixHint: "point business.roster at a repository-relative file inside the control plane",
     };
   }
   if (!(await io.exists(rosterPath))) {
     return {
-      kind: "error",
+      kind: "invalid",
       message: `business roster is missing at ${path.relative(root, rosterPath)}`,
-      fixHint: "restore the forge/business-roster@1 file before dispatching system tasks",
+      fixHint: "restore the forge/business-roster@1 file before resolving system task products",
     };
   }
 
@@ -128,7 +142,7 @@ export async function resolveBusinessRosterProduct(
     raw = YAML.parse(await io.readFile(rosterPath));
   } catch (error) {
     return {
-      kind: "error",
+      kind: "invalid",
       message: `business roster is not parseable YAML: ${error instanceof Error ? error.message : String(error)}`,
       fixHint: "repair the forge/business-roster@1 file",
     };
@@ -136,49 +150,87 @@ export async function resolveBusinessRosterProduct(
   const roster = businessRosterSchema.safeParse(raw);
   if (!roster.success) {
     return {
-      kind: "error",
+      kind: "invalid",
       message: `business roster fails forge/business-roster@1: ${schemaIssues(roster.error)}`,
       fixHint: "repair the forge/business-roster@1 file",
     };
   }
+  return { kind: "valid", rosterPath, products: roster.data.products };
+}
 
-  const matches = roster.data.products.filter((product) => product.id === productId);
-  if (matches.length > 1) {
-    return {
-      kind: "error",
-      message: `duplicate product id '${productId}' in the business roster`,
-      fixHint: "make product ids unique in the business roster",
-    };
-  }
-  const entry = matches[0];
-  if (!entry || entry.status !== "active") {
-    return {
-      kind: "error",
-      message: `product '${productId}' is unknown or inactive in the business roster`,
-      fixHint: "choose an active managed product or register it in the business roster",
-    };
+/** All roster product paths, including inactive products, for leak screening. */
+export async function listBusinessRosterProductPaths(
+  root: string,
+  io: WorkspaceIO,
+): Promise<Record<string, string> | null> {
+  const business = await readBusinessControlPlane(root, io);
+  if (business.kind !== "valid") return null;
+  return Object.fromEntries(business.products.map((product) => [product.id, product.path]));
+}
+
+/**
+ * Resolve the checkout for a system task product. A valid active business
+ * roster entry wins over products.local.yaml; unknown roster products may use
+ * the legacy folder map, while inactive/invalid roster entries fail closed.
+ */
+export async function resolveSystemProductCheckout(
+  root: string,
+  io: WorkspaceIO,
+  productId: string,
+): Promise<SystemProductCheckoutResolution> {
+  const business = await readBusinessControlPlane(root, io);
+  if (business.kind === "invalid") {
+    return { kind: "error", message: business.message, ...(business.fixHint ? { fixHint: business.fixHint } : {}) };
   }
 
-  const productRoot = insideRoot(root, entry.path);
-  if (productRoot === null) {
-    return {
-      kind: "error",
-      message: `business roster path for '${productId}' escapes the control plane: ${entry.path}`,
-      fixHint: "keep managed-product paths repository-relative inside the control plane",
-    };
-  }
-  try {
-    if (!(await io.stat(productRoot)).isDirectory) {
+  if (business.kind === "valid") {
+    const matches = business.products.filter((product) => product.id === productId);
+    if (matches.length > 1) {
       return {
         kind: "error",
-        message: `business roster path for '${productId}' is not a directory: ${productRoot}`,
+        message: `duplicate product id '${productId}' in the business roster`,
+        fixHint: "make product ids unique in the business roster",
       };
     }
-  } catch {
-    return {
-      kind: "error",
-      message: `business roster path for '${productId}' does not exist: ${productRoot}`,
-    };
+    const entry = matches[0];
+    if (entry && entry.status !== "active") {
+      return {
+        kind: "error",
+        message: `product '${productId}' is inactive in the business roster`,
+        fixHint: "choose an active managed product or reactivate it in the business roster",
+      };
+    }
+    if (entry) {
+      const productRoot = insideRoot(root, entry.path);
+      if (productRoot === null) {
+        return {
+          kind: "error",
+          message: `business roster path for '${productId}' escapes the control plane: ${entry.path}`,
+          fixHint: "keep managed-product paths repository-relative inside the control plane",
+        };
+      }
+      return { kind: "resolved", productRoot, source: "business-roster" };
+    }
   }
-  return { kind: "resolved", productRoot };
+
+  const loaded = await loadSystemMap(root, io);
+  const folders = loaded.map?.local?.folders ?? {};
+  const folder = Object.prototype.hasOwnProperty.call(folders, productId)
+    ? folders[productId]
+    : undefined;
+  if (folder !== undefined) {
+    const trimmed = folder.trim();
+    if (trimmed !== "") {
+      const productRoot = path.isAbsolute(trimmed) ? trimmed : path.resolve(root, trimmed);
+      return { kind: "resolved", productRoot, source: "products-local" };
+    }
+  }
+
+  return {
+    kind: "none",
+    reason:
+      business.kind === "valid"
+        ? `product '${productId}' has no active business-roster entry and no folder in system/products.local.yaml`
+        : `product '${productId}' has no folder in system/products.local.yaml`,
+  };
 }

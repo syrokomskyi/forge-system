@@ -21,6 +21,8 @@ import { describe, expect, it } from "vitest";
 import { runSystemTaskDispatch } from "../handlers/system-task-dispatch.ts";
 import { runSystemTaskStatus } from "../handlers/system-task-status.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
   makeContext,
   makeProduct,
@@ -81,6 +83,33 @@ describe("system.task.status", () => {
     expect(result.exitCode).toBe(0);
     expect(result.data?.tasks[0].productStatus).toBe("registered");
     expect(result.data?.tasks[0].branch).toMatch(/^auto\/task-/);
+  });
+
+
+  it("resolves dispatched product evidence through the business roster", async () => {
+    const productOutside = await makeProduct();
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": BUSINESS_CONTROL_PLANE_YAML,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": VALID_PRODUCTS_YAML,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": businessRosterFor({ alpha: "products/alpha" }),
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": readyBrief(),
+    });
+    const { mkdir, rename } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+
+    const dispatched = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+    expect(dispatched.exitCode).toBe(0);
+    const result = await runSystemTaskStatus(input({}), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.tasks[0].productStatus).toBe("registered");
+    expect(result.data?.tasks[0].productMessage).toContain("alpha@auto-task-");
   });
 
   it("AC-16: a dispatched task with no registry entry and no journal event reports orphaned", async () => {

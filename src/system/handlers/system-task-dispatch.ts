@@ -36,7 +36,10 @@ import type {
 } from "../../types.ts";
 import { openFlowBranchCore } from "../../flow/handlers/flow-open.ts";
 import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } from "../repo.ts";
-import { resolveBusinessRosterProduct } from "../business-roster.ts";
+import {
+  listBusinessRosterProductPaths,
+  resolveSystemProductCheckout,
+} from "../business-roster.ts";
 import type { SystemTask } from "../task-schemas.ts";
 import { readBrief, readTask, writeTask } from "../task-store.ts";
 
@@ -79,53 +82,44 @@ async function resolveProductRoot(
       ),
     };
   }
-  const business = await resolveBusinessRosterProduct(root, io, productId);
-  if (business.kind === "error") {
+  const resolution = await resolveSystemProductCheckout(root, io, productId);
+  if (resolution.kind === "error") {
     return {
       root: null,
-      diagnostic: refusal("SYSTEM-TASK-05", business.message, business.fixHint),
+      diagnostic: refusal("SYSTEM-TASK-05", resolution.message, resolution.fixHint),
     };
   }
-  if (business.kind === "resolved") {
-    return { root: business.productRoot, diagnostic: null };
-  }
-
-  const folders = map.local?.folders ?? {};
-  const raw = Object.prototype.hasOwnProperty.call(folders, productId)
-    ? folders[productId]
-    : undefined;
-  if (raw === undefined) {
-    return {
-      root: null,
-      diagnostic: refusal(
-        "SYSTEM-TASK-05",
-        `product '${productId}' has no folder in system/products.local.yaml`,
-        `add folders.${productId}: <checkout> to products.local.yaml`,
-      ),
-    };
-  }
-  const resolved = path.isAbsolute(raw) ? raw : path.resolve(root, raw);
-  try {
-    const stat = await io.stat(resolved);
-    if (!stat.isDirectory) {
+  if (resolution.kind === "resolved") {
+    try {
+      const stat = await io.stat(resolution.productRoot);
+      if (!stat.isDirectory) {
+        return {
+          root: null,
+          diagnostic: refusal(
+            "SYSTEM-TASK-05",
+            `product folder for '${productId}' is not a directory: ${resolution.productRoot}`,
+          ),
+        };
+      }
+    } catch {
       return {
         root: null,
         diagnostic: refusal(
           "SYSTEM-TASK-05",
-          `product folder for '${productId}' is not a directory: ${resolved}`,
+          `product folder for '${productId}' does not exist: ${resolution.productRoot}`,
         ),
       };
     }
-  } catch {
-    return {
-      root: null,
-      diagnostic: refusal(
-        "SYSTEM-TASK-05",
-        `product folder for '${productId}' does not exist: ${resolved}`,
-      ),
-    };
+    return { root: resolution.productRoot, diagnostic: null };
   }
-  return { root: resolved, diagnostic: null };
+  return {
+    root: null,
+    diagnostic: refusal(
+      "SYSTEM-TASK-05",
+      resolution.reason,
+      `add ${productId} to the active business roster or folders.${productId}: <checkout> to products.local.yaml`,
+    ),
+  };
 }
 
 /**
@@ -133,11 +127,13 @@ async function resolveProductRoot(
  * other product's local folder. The task's own product folder is expected in
  * paths the operator wrote; every OTHER product's folder is a leak.
  */
-function briefLeakDiagnostics(
+async function briefLeakDiagnostics(
+  root: string,
+  io: WorkspaceIO,
   map: SystemMap,
   task: SystemTask,
   briefContent: string,
-): Diagnostic[] {
+): Promise<Diagnostic[]> {
   const diagnostics: Diagnostic[] = [];
   const needles: { label: string; value: string }[] = [
     { label: `system id '${map.system.id}'`, value: map.system.id },
@@ -145,18 +141,28 @@ function briefLeakDiagnostics(
       ? [{ label: `system name '${map.system.name}'`, value: map.system.name }]
       : []),
   ];
-  for (const product of map.products.products) {
-    if (product.id === task.product) continue;
-    const folders = map.local?.folders ?? {};
-    const folder = Object.prototype.hasOwnProperty.call(folders, product.id)
-      ? folders[product.id]
-      : undefined;
-    if (folder) {
-      needles.push({ label: `folder of product '${product.id}'`, value: folder });
+  const legacyFolders = map.local?.folders ?? {};
+  const rosterFolders = (await listBusinessRosterProductPaths(root, io)) ?? {};
+  const productIds = new Set<string>([
+    ...map.products.products.map((product) => product.id),
+    ...Object.keys(legacyFolders),
+    ...Object.keys(rosterFolders),
+  ]);
+  for (const productId of productIds) {
+    if (productId === task.product) continue;
+    const folders = new Set<string>();
+    if (Object.prototype.hasOwnProperty.call(legacyFolders, productId)) {
+      folders.add(legacyFolders[productId]);
+    }
+    if (Object.prototype.hasOwnProperty.call(rosterFolders, productId)) {
+      folders.add(rosterFolders[productId]);
+    }
+    for (const folder of folders) {
+      needles.push({ label: `folder of product '${productId}'`, value: folder });
       // A relative folder leaks under its resolved absolute form too.
       if (!path.isAbsolute(folder)) {
         needles.push({
-          label: `resolved folder of product '${product.id}'`,
+          label: `resolved folder of product '${productId}'`,
           value: path.resolve(map.root, folder),
         });
       }
@@ -270,7 +276,7 @@ export async function runSystemTaskDispatch(
           ),
         );
       }
-      diagnostics.push(...briefLeakDiagnostics(map, task, brief.content));
+      diagnostics.push(...(await briefLeakDiagnostics(root, io, map, task, brief.content)));
     }
   }
 

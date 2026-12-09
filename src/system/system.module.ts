@@ -22,6 +22,7 @@ dispatch's product side is limited to opening the task branch and writing
   <item>RFC-1641: system.product.register — roster write surface with --discover sibling scan</item>
   <item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
   <item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
+  <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect; screen roster sibling paths as brief leaks.</item>
   <history>RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533</history>
 </CHANGE_SUMMARY>
 */
@@ -388,7 +389,8 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
       {
         name: "system.task.collect",
         description:
-          "Collect a task report from the product side (RFC-1509). Reads " +
+          "Collect a task report from the product side (RFC-1509). Resolves " +
+          "the product roster-first in a business control plane, then reads " +
           ".forge/task/report.yaml in the dispatch worktree, falling back to " +
           "the preserved copy under the product's common git dir. Missing " +
           "report refuses SYSTEM-TASK-07 unless --mark-failed --reason; an " +
@@ -420,6 +422,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
           "system/system.yaml",
           "system/products.yaml",
           "system/products.local.yaml",
+          "system/business-products.yaml",
           "queue/tasks/",
           "<product>/.forge/task/report.yaml",
           "<product>/.git/forge/tasks/",
@@ -446,7 +449,8 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
         description:
           "Project every system task plus product-side flow evidence " +
           "(RFC-1509). The task file is authoritative for state; dispatched " +
-          "tasks also report productStatus: registered, integrated, " +
+          "tasks resolve their product roster-first in a business control " +
+          "plane and also report productStatus: registered, integrated, " +
           "discarded, orphaned (no registry entry and no journal event) or " +
           "unknown (product repo unreadable). Read-only.",
         scope: "workspace",
@@ -454,6 +458,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
         rules: [
           { id: "SYSTEM-01", severity: "error" },
           { id: "SYSTEM-TASK-01", severity: "error" },
+          { id: "SYSTEM-TASK-05", severity: "error" },
         ],
         mutatesState: false,
         writes: [],
@@ -465,6 +470,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
           "forge.yaml",
           "system/products.yaml",
           "system/products.local.yaml",
+          "system/business-products.yaml",
           "queue/tasks/",
           "<product>/.git/forge/registry.yaml",
           "<product>/.git/forge/journal.jsonl",

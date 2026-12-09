@@ -24,6 +24,8 @@ import { gitExec } from "../../flow/tests/helpers.ts";
 import { runSystemTaskDispatch } from "../handlers/system-task-dispatch.ts";
 import { readTask } from "../task-store.ts";
 import {
+  BUSINESS_CONTROL_PLANE_YAML,
+  businessRosterFor,
   localMapFor,
   makeContext,
   makeProduct,
@@ -372,6 +374,66 @@ products:
     expect(result.exitCode).toBe(0);
     expect(result.data?.dispatched).toBe(true);
     expect(result.data?.worktree).toContain("alpha@auto-task-");
+  });
+
+
+
+  it("business roster sibling paths are screened as brief leaks", async () => {
+    const productOutside = await makeProduct();
+    const systemRoot = await makeSystemRepo({
+      "forge.yaml": BUSINESS_CONTROL_PLANE_YAML,
+      "system/system.yaml": VALID_SYSTEM_YAML,
+      "system/products.yaml": `schema: forge/system-products@1
+products:
+  - id: alpha
+    remote: https://example.invalid/alpha.git
+    offers:
+      - alpha-contract
+`,
+      "system/edges.yaml": VALID_EDGES_YAML,
+      "system/business-products.yaml": businessRosterFor({
+        alpha: "products/alpha",
+        beta: "products/beta",
+      }),
+      "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }),
+      "queue/briefs/T-0001.md": `${readyBrief()}
+Do not inspect products/beta while implementing this.
+`,
+    });
+    const { mkdir, rename } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const productRoot = path.join(systemRoot, "products", "alpha");
+    await mkdir(path.dirname(productRoot), { recursive: true });
+    await rename(productOutside, productRoot);
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.data?.dispatched).toBe(false);
+    const diagnostic = result.data?.diagnostics.find((d) => d.ruleId === "SYSTEM-TASK-06");
+    expect(diagnostic?.message).toContain("folder of product 'beta'");
+  });
+
+  it("a business control plane keeps the legacy folder fallback for system-only products absent from the roster", async () => {
+    const { systemRoot } = await dispatchFixture({
+      "forge.yaml": `profile: system
+business:
+  schema: forge/business@1
+  role: business-control-plane
+  mode: direct
+  forgeVersion: "11.0.4"
+  productsDir: products
+  roster: system/business-products.yaml
+`,
+      "system/business-products.yaml": `schema: forge/business-roster@1
+products: []
+`,
+    });
+
+    const result = await runSystemTaskDispatch(input({ task: "T-0001" }), makeContext(systemRoot));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.data?.dispatched).toBe(true);
   });
 
   it("an inactive business-roster product refuses dispatch as SYSTEM-TASK-05", async () => {
