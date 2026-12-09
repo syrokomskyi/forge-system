@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - `system.outbox.scan`, `system.friction.scan`, and `system.versionset.record` now resolve managed-product checkouts through the business roster before the legacy `products.local.yaml` fallback, so federation evidence collection works in the business control-plane `products/<id>` topology.
+- `system.task.status` no longer re-probes product checkouts for terminal integrated, verified, or done tasks; terminal queue state already proves the integration transition, and retired or protected members may be deliberately unavailable.
 
 ## [2.0.3] — 2026-12-09
 
