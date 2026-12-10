@@ -5,6 +5,10 @@ system.products.status (SYS-002) — read-only superfolder health sweep: product
 named in products.local.yaml probe as present sibling checkouts; unregistered
 git siblings surface as advisories. Never mutates.
 </purpose>
+<non-goals>
+  <item>Do not broaden this module's scope beyond its exports — sibling responsibilities live in their own modules of the same package.</item>
+</non-goals>
+</MODULE_CONTRACT>
 <CHANGE_SUMMARY><item>WP-5: SYS-002 initial.</item></CHANGE_SUMMARY>
 */
 import type { CommandModule } from "@warpgogol/forge/sdk";

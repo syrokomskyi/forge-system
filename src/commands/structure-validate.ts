@@ -5,6 +5,10 @@ system.structure.validate (SYS-001) — a system-profile superfolder carries hon
 zone structure: products.local.yaml parseable when present, sibling checkouts not
 nested inside each other, no git repos embedded as plain directories.
 </purpose>
+<non-goals>
+  <item>Do not broaden this module's scope beyond its exports — sibling responsibilities live in their own modules of the same package.</item>
+</non-goals>
+</MODULE_CONTRACT>
 <CHANGE_SUMMARY><item>WP-5: SYS-001 initial.</item></CHANGE_SUMMARY>
 */
 import type { CommandModule } from "@warpgogol/forge/sdk";
