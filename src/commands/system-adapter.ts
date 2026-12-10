@@ -5,6 +5,9 @@
   <item>No core command registration — src/command-modules.ts no longer activates system.* by default.</item>
 </non-goals>
 </MODULE_CONTRACT>
+<CHANGE_SUMMARY>
+  <item>Compass hygiene remediation — no product-local RFC governs this change; the work is central WP-1 validation substance clearance under the business control plane.</item>
+</CHANGE_SUMMARY>
 */
 
 import type { ForgeCommandDefinition, ForgeFlagValue, ForgeRuntimeContext } from "@warpgogol/forge";

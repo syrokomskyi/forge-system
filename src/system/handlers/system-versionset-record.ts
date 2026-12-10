@@ -19,12 +19,12 @@ file (DNA-106).</purpose>
   <item>%(refname) pins the tag match (for-each-ref patterns are globs); Object.hasOwn keeps ids like "constructor" legal.</item>
 </KEY_DECISIONS>
 <CHANGE_SUMMARY>
-  <item>RFC-1511: step 3 — versionset.record handler</item>
-  <item>RFC-1511: scenarios, version sets and system.versionset.record</item>
-  <item>RFC-1511: accept recorded products map in verified gate, guard folders lookup and exec edges (RFC-1511 review r1)</item>
-  <item>RFC-1511: record KEY_DECISIONS for exported tag-schema regex and exec edge handling (RFC-1511 review r1)</item>
-  <item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
-  <item>RFC-0043: resolve scenario product checkouts through the business roster.</item>
+<item>RFC-1511: scenarios, version sets and system.versionset.record</item>
+<item>RFC-1511: accept recorded products map in verified gate, guard folders lookup and exec edges (RFC-1511 review r1)</item>
+<item>RFC-1511: record KEY_DECISIONS for exported tag-schema regex and exec edge handling (RFC-1511 review r1)</item>
+<item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
+<item>RFC-0043: resolve scenario product checkouts through the business roster.</item>
+  <history> RFC-1511 </history>
 </CHANGE_SUMMARY>
 */
 

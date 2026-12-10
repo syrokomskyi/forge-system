@@ -13,19 +13,12 @@ dispatch's product side is limited to opening the task branch and writing
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: declare outbox task reservation surfaces</item>
-  <item>RFC-0028: declare friction scan rules and shared reservation surfaces</item>
-  <item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
-  <item>RFC-1616: close RFC-1616 r13 trust-boundary counterexamples</item>
-  <item>RFC-1616: declare subprocess env inputs and drop pull_request trigger</item>
-  <item>RFC-1639: system.products.status — member health + registry-vs-disk probe</item>
-  <item>RFC-1641: system.product.register — roster write surface with --discover sibling scan</item>
-  <item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
-  <item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
-  <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect; screen roster sibling paths as brief leaks.</item>
-  <item>RFC-0043: resolve outbox, friction and version-set product checkouts through the business roster.</item>
-  <item>RFC-0043: scope system.products.status member resolution and registry-vs-disk scanning to the business products tree.</item>
-  <history>RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533</history>
+<item>RFC-1639: review — SYSTEM-MAP-01 rules decl, git-probe warnings, sibling kind/path discriminants, friction.add provenance, ingest hardening</item>
+<item>RFC-0043: system.task.dispatch resolves managed products through the business roster before legacy products.local.yaml.</item>
+<item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect; screen roster sibling paths as brief leaks.</item>
+<item>RFC-0043: resolve outbox, friction and version-set product checkouts through the business roster.</item>
+<item>RFC-0043: scope system.products.status member resolution and registry-vs-disk scanning to the business products tree.</item>
+  <history> RFC-0028, RFC-1508, RFC-1509, RFC-1510, RFC-1511, RFC-1533, RFC-1541, RFC-1616, RFC-1639, RFC-1641 </history>
 </CHANGE_SUMMARY>
 */
 

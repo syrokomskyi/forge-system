@@ -11,13 +11,12 @@ the session commits.</purpose>
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: recover task/brief pairs after creator process interruption</item>
-  <item>RFC-0028: exclusive-create task/brief writes and ownership-aware compensation</item>
-  <item>RFC-0028: ownership-aware compensation for partial task payload writes</item>
-  <item>RFC-0028: materialize task payloads inside the shared reservation critical section</item>
-  <item>RFC-1509: step 3 — system.task.create handler</item>
-  <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
-  <item>RFC-1510: implement RFC-1510 — product outbox for dependency-contract requests</item>
+<item>RFC-0028: ownership-aware compensation for partial task payload writes</item>
+<item>RFC-0028: materialize task payloads inside the shared reservation critical section</item>
+<item>RFC-1509: step 3 — system.task.create handler</item>
+<item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
+<item>RFC-1510: implement RFC-1510 — product outbox for dependency-contract requests</item>
+  <history> RFC-0028 </history>
 </CHANGE_SUMMARY>
 */
 

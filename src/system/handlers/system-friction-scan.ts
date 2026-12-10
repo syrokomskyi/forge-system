@@ -8,15 +8,12 @@ causes into work for the accountable product without cross-repo writes.</purpose
 <non-goals><item>No dispatch or product-side mutation.</item></non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: recover interrupted task creation before friction reconciliation</item>
-  <item>RFC-0028: revalidated reservation materialization and fresh-id tombstones</item>
-  <item>RFC-0028: committed root topology fail-closed evidence</item>
-  <item>RFC-0028: exact committed queue topology and owning-session-only mutation</item>
-  <item>RFC-0028: ownership-aware friction federation scan</item>
-  <item>RFC-0028: reconcile cross-worktree reservation lifecycle and fail-closed evidence</item>
-  <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
-  <item>RFC-0043: batch committed friction-record reads through one verifier git grep consult.</item>
-  <item>RFC-0043: read committed hub and product evidence from topology-appropriate branches.</item>
+<item>RFC-0028: ownership-aware friction federation scan</item>
+<item>RFC-0028: reconcile cross-worktree reservation lifecycle and fail-closed evidence</item>
+<item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
+<item>RFC-0043: batch committed friction-record reads through one verifier git grep consult.</item>
+<item>RFC-0043: read committed hub and product evidence from topology-appropriate branches.</item>
+  <history> RFC-0028 </history>
 </CHANGE_SUMMARY>
 */
 

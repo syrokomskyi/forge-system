@@ -8,12 +8,12 @@ ready-checks (brief, dependencies, edges) and the version-set gate.</purpose>
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: child-process interruption recovery between task and brief writes</item>
-  <item>RFC-0028: ownership-aware partial-write compensation regression tests</item>
-  <item>RFC-1509: step 5 — create/move acceptance tests</item>
-  <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
-  <item>RFC-1511: accept recorded products map in verified gate, guard folders lookup and exec edges (RFC-1511 review r1)</item>
-  <item>RFC-1511: use schema-shaped version-set fixture, record r2 deviations (RFC-1511 review r2)</item>
+<item>RFC-0028: ownership-aware partial-write compensation regression tests</item>
+<item>RFC-1509: step 5 — create/move acceptance tests</item>
+<item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
+<item>RFC-1511: accept recorded products map in verified gate, guard folders lookup and exec edges (RFC-1511 review r1)</item>
+<item>RFC-1511: use schema-shaped version-set fixture, record r2 deviations (RFC-1511 review r2)</item>
+  <history> RFC-0028 </history>
 </CHANGE_SUMMARY>
 */
 

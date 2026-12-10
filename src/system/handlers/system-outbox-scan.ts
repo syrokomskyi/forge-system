@@ -13,14 +13,12 @@ because a product cannot know the system's name.</purpose>
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: use atomic system task creation</item>
-  <item>RFC-1510: implement RFC-1510 — product outbox for dependency-contract requests</item>
-  <item>RFC-1510: close RFC-1510 review r1 findings — folder crash guard, ls-tree allowlist, OUTBOX-02 on develop</item>
-  <item>RFC-1510: close RFC-1510 review r2 — declare OUTBOX-02 in scan rules, flat-scope test, readdir TOCTOU guard</item>
-  <item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
-  <item>RFC-1616: close r19 counterexamples CX-166 through CX-171</item>
-  <history>RFC-1510</history>
-  <item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
+<item>RFC-1510: close RFC-1510 review r1 findings — folder crash guard, ls-tree allowlist, OUTBOX-02 on develop</item>
+<item>RFC-1510: close RFC-1510 review r2 — declare OUTBOX-02 in scan rules, flat-scope test, readdir TOCTOU guard</item>
+<item>RFC-1541: version-set@2 contracts with validator and pin-drift scenario checks</item>
+<item>RFC-1616: close r19 counterexamples CX-166 through CX-171</item>
+<item>RFC-0043: resolve scanned product checkouts through the business roster.</item>
+  <history> RFC-0028, RFC-1510 </history>
 </CHANGE_SUMMARY>
 */
 

@@ -10,12 +10,12 @@ adapter.</purpose>
 </non-goals>
 </MODULE_CONTRACT>
 <CHANGE_SUMMARY>
-  <item>RFC-0028: ownership-aware task creation compensation</item>
-  <item>RFC-0028: fail closed on non-directory queue task topology</item>
-  <item>RFC-0028: fail closed on non-canonical queue task evidence filenames</item>
-  <item>RFC-1509: step 2 — task store (read/write/list/next-id, brief IO)</item>
-  <item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
-  <item>RFC-1509: close RFC-1509 review r1 findings — mark-failed escape, open-error refusal, dry-run coverage</item>
+<item>RFC-0028: fail closed on non-directory queue task topology</item>
+<item>RFC-0028: fail closed on non-canonical queue task evidence filenames</item>
+<item>RFC-1509: step 2 — task store (read/write/list/next-id, brief IO)</item>
+<item>RFC-1509: implement RFC-1509 — system task queue, dispatch briefs and task reports</item>
+<item>RFC-1509: close RFC-1509 review r1 findings — mark-failed escape, open-error refusal, dry-run coverage</item>
+  <history> RFC-0028 </history>
 </CHANGE_SUMMARY>
 */
 
