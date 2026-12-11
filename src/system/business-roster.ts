@@ -28,12 +28,24 @@ import { SYSTEM_ID_PATTERN } from "./schemas.ts";
 // Mirrors forge/business@1 from @warpgogol/forge/src/business/types.ts. The
 // plugin peer policy spans the whole forge major, so this copy cannot import a
 // schema surface introduced mid-major; keep it in sync when the runtime adds
-// fields. Containment of roster/decisions paths is enforced at use sites.
+// fields.
+const containedPathSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (value) =>
+      !value.startsWith("/") &&
+      !value.startsWith("\\") &&
+      !/^[A-Za-z]:[\\/]/.test(value) &&
+      !value.split(/[\\/]/).includes(".."),
+    { message: "path must be repository-relative inside the business root" },
+  );
+
 const businessDocumentSchemaEntry = z
   .object({
     schema: z.string().min(1),
-    template: z.string().min(1),
-    rulebook: z.string().min(1),
+    template: containedPathSchema,
+    rulebook: containedPathSchema,
   })
   .strict();
 
@@ -44,18 +56,29 @@ const businessManifestSchema = z
     mode: z.literal("direct"),
     forgeVersion: z.string().min(1),
     productsDir: z.literal("products"),
-    roster: z.string().min(1),
+    roster: containedPathSchema,
     exportsDir: z.literal("exports").optional(),
     documents: z.object({ rfc: businessDocumentSchemaEntry.optional() }).strict().optional(),
     validation: z
       .object({
         surfaces: z
-          .array(z.object({ id: z.string().min(1), run: z.string().min(1) }).strict())
+          .array(
+            z
+              .object({
+                id: z.string().min(1),
+                run: z
+                  .string()
+                  .refine((value) => value.trim().length > 0, {
+                    message: "run must not be empty or whitespace-only",
+                  }),
+              })
+              .strict(),
+          )
           .min(1),
       })
       .strict()
       .optional(),
-    decisionsDir: z.string().min(1).optional(),
+    decisionsDir: containedPathSchema.optional(),
   })
   .strict();
 
