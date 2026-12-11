@@ -305,6 +305,7 @@ business:
   forgeVersion: "11.0.4"
   productsDir: products
   roster: system/business-products.yaml
+  exportsDir: exports
 `,
       "system/system.yaml": VALID_SYSTEM_YAML,
       "system/products.yaml": VALID_PRODUCTS_YAML,

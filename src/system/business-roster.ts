@@ -13,6 +13,7 @@ resolution unchanged.</purpose>
 <CHANGE_SUMMARY>
   <item>RFC-0043: resolve managed-product dispatch targets through the business roster.</item>
   <item>RFC-0043: share roster-first checkout resolution across dispatch, status and collect.</item>
+  <item>F-0051: consume the authoritative business manifest schema instead of a stale local copy.</item>
 </CHANGE_SUMMARY>
 */
 
@@ -24,6 +25,18 @@ import type { WorkspaceIO } from "../types.ts";
 import { loadSystemMap } from "./repo.ts";
 import { SYSTEM_ID_PATTERN } from "./schemas.ts";
 
+// Mirrors forge/business@1 from @warpgogol/forge/src/business/types.ts. The
+// plugin peer policy spans the whole forge major, so this copy cannot import a
+// schema surface introduced mid-major; keep it in sync when the runtime adds
+// fields. Containment of roster/decisions paths is enforced at use sites.
+const businessDocumentSchemaEntry = z
+  .object({
+    schema: z.string().min(1),
+    template: z.string().min(1),
+    rulebook: z.string().min(1),
+  })
+  .strict();
+
 const businessManifestSchema = z
   .object({
     schema: z.literal("forge/business@1"),
@@ -32,6 +45,17 @@ const businessManifestSchema = z
     forgeVersion: z.string().min(1),
     productsDir: z.literal("products"),
     roster: z.string().min(1),
+    exportsDir: z.literal("exports").optional(),
+    documents: z.object({ rfc: businessDocumentSchemaEntry.optional() }).strict().optional(),
+    validation: z
+      .object({
+        surfaces: z
+          .array(z.object({ id: z.string().min(1), run: z.string().min(1) }).strict())
+          .min(1),
+      })
+      .strict()
+      .optional(),
+    decisionsDir: z.string().min(1).optional(),
   })
   .strict();
 

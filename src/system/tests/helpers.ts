@@ -107,6 +107,17 @@ business:
   forgeVersion: 11.0.4
   productsDir: products
   roster: system/business-products.yaml
+  exportsDir: exports
+  documents:
+    rfc:
+      schema: forge/rfc-frontmatter@1
+      template: docs/rfcs/template.md
+      rulebook: docs/rfcs/README.md
+  validation:
+    surfaces:
+      - id: control-plane
+        run: node scripts/validate-control-plane.mjs
+  decisionsDir: decisions
 `;
 
 /** forge/business-roster@1 fixture. Values may be a path or path+status. */
