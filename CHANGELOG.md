@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.8] — 2026-12-11
+
+### Fixed
+
+- Business control-plane product resolution accepts the full `forge/business@1` manifest surface, including `exportsDir`, `documents`, `validation`, and `decisionsDir`. A valid manifest no longer refuses `system.task.dispatch` or `system.task.collect` with `SYSTEM-TASK-05`; the local schema copy now mirrors the runtime contract for the whole forge major.
+
 ## [2.0.7] — 2026-12-11
 
 ### Fixed
