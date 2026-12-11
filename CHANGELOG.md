@@ -3,6 +3,13 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.7] — 2026-12-11
+
+### Fixed
+
+- `system.task.dispatch` inside business territory now routes product session creation through the central `flow.open --product` discipline rather than direct legacy in-process mutation. Uncertain business-territory discovery fails closed, and older core runtimes missing the paired discovery surface produce a typed dispatch refusal instead of breaking plugin load.
+- Compass contract/history hygiene was completed across governed plugin modules; no additional runtime behavior change.
+
 ## [2.0.6] — 2026-12-09
 
 ### Fixed
