@@ -41,7 +41,7 @@ import type {
   ForgeCommandResult,
   ForgeRuntimeContext,
 } from "../../types.ts";
-import { git } from "../../flow/git.ts";
+import { git, removeWorktreePreservingIgnored } from "../../flow/git.ts";
 import { RELEASE_TAG_SCHEMA_LINE } from "../../flow/release-tags.ts";
 import { runFlowScript } from "../../flow/scripts.ts";
 import { resolveSystemProductCheckout } from "../business-roster.ts";
@@ -530,12 +530,7 @@ export async function runSystemVersionSetRecord(
     for (const [product, tmp] of worktrees) {
       let removalNote = "";
       try {
-        const removed = await git(productRoots.get(product)!, io, [
-          "worktree",
-          "remove",
-          "--force",
-          tmp,
-        ]);
+        const removed = await removeWorktreePreservingIgnored(productRoots.get(product)!, io, tmp, true);
         removalNote = removed.exitCode === 0 ? "" : removed.stderr.trim();
       } catch (error) {
         removalNote = error instanceof Error ? error.message : String(error);
@@ -546,7 +541,7 @@ export async function runSystemVersionSetRecord(
             "SYSTEM-VS-05",
             "warning",
             `temporary worktree ${tmp} for "${product}" could not be removed: ${removalNote}`,
-            `Remove it manually with: git -C ${productRoots.get(product)} worktree remove --force ${tmp}`,
+            `Inspect and preserve data in ${tmp} before deciding how to remove the worktree`,
           ),
         );
       }

@@ -116,6 +116,22 @@ async function worktreePaths(repo: string): Promise<string[]> {
 }
 
 describe("system.versionset.record", () => {
+  it("retains temporary worktrees containing untracked scenario evidence", async () => {
+    const script = "require('node:fs').mkdirSync('.mission'); require('node:fs').writeFileSync('.mission/evidence', 'preserve')";
+    const { systemRoot, alpha } = await fixture({
+      "system/scenarios/evidence.yaml": scenarioYaml("evidence", [{ product: "alpha", argv: [process.execPath, "-e", script] }]),
+    });
+    const result = await runSystemVersionSetRecord(input({ products: `alpha=${TAG}`, scenarios: "evidence" }), makeContext(systemRoot));
+    const paths = await worktreePaths(alpha);
+    const tmp = paths.find((p) => p !== canonicalRepoDir(alpha));
+    expect(tmp).toBeDefined();
+    expect(result.data?.diagnostics.some((d) => d.ruleId === "SYSTEM-VS-05" && d.message.includes(".mission/"))).toBe(true);
+    if (tmp) {
+      expect(await readFile(path.join(tmp, ".mission", "evidence"), "utf8")).toBe("preserve");
+      await gitExec(alpha, ["worktree", "remove", "--force", tmp]);
+    }
+  }, 30000);
+
   it("AC-1+AC-2: all-green checks write VS-0001 with sha256 evidence per scenario", async () => {
     const { systemRoot } = await fixture({
       "system/scenarios/lead-flow.yaml": scenarioYaml("lead-flow", [
