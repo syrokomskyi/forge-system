@@ -3,6 +3,14 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.9] — 2026-12-12
+
+### Fixed
+
+- Ready tasks can be cancelled with a reason. Closing a ready task as externally completed additionally requires `--completed-elsewhere` with an RFC/ADR, commit SHA or task reference; the evidence is retained in history.
+- External completion writes `forge/system-task@2`; legacy @1 records remain readable. Consumers must upgrade before reading newly emitted @2 records. Historical dispatch evidence remains attached to its original attempt.
+- Version-set temporary worktree cleanup preserves unknown ignored data and reports retained paths. Friction scans accept the supported @1/@2 task record formats.
+
 ## [2.0.8] — 2026-12-11
 
 ### Fixed
