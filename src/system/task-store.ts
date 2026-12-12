@@ -90,7 +90,7 @@ export async function readTask(
       task: null,
       diagnostic: taskDiag(
         "SYSTEM-TASK-01",
-        `${path.relative(root, file)} fails forge/system-task@1: ${schemaIssues(parsed.error)}`,
+        `${path.relative(root, file)} fails supported forge/system-task@1/@2: ${schemaIssues(parsed.error)}`,
         path.relative(root, file),
       ),
     };

@@ -60,6 +60,8 @@ export const TASK_TRANSITIONS: readonly TaskTransition[] = [
   { from: "proposed", to: "ready", owner: "move" },
   { from: "proposed", to: "cancelled", owner: "move", needsReason: true },
   { from: "ready", to: "dispatched", owner: "dispatch" },
+  { from: "ready", to: "cancelled", owner: "move", needsReason: true },
+  { from: "ready", to: "done", owner: "move", needsReason: true },
   { from: "ready", to: "parked", owner: "move", needsReason: true },
   { from: "failed", to: "parked", owner: "move", needsReason: true },
   { from: "parked", to: "ready", owner: "move" },
@@ -84,10 +86,11 @@ export function findTransition(
 // ---------------------------------------------------------------------------
 
 export const TASK_ID_RE = /^T-\d{4}$/;
+export const EXTERNAL_COMPLETION_RE = /^(?:(?:RFC|ADR)-\d{4}(?::[a-fA-F0-9]{7,40})?|[a-fA-F0-9]{7,40}|T-\d{4})$/;
 
 export const systemTaskSchema = z
   .object({
-    schema: z.literal("forge/system-task@1"),
+    schema: z.enum(["forge/system-task@1", "forge/system-task@2"]),
     id: z.string().regex(TASK_ID_RE),
     title: z.string().min(1),
     product: z.string().min(1),
@@ -127,11 +130,28 @@ export const systemTaskSchema = z
           to: z.string(),
           by: z.string(),
           reason: z.string().optional(),
+          completedElsewhere: z.string().regex(EXTERNAL_COMPLETION_RE).optional(),
         })
         .strict(),
     ),
   })
-  .strict();
+  .strict()
+  .superRefine((task, context) => {
+    if (task.schema === "forge/system-task@2") {
+      for (const [index, row] of task.history.entries()) {
+        const externalTransition = row.from === "ready" && row.to === "done";
+        if (row.completedElsewhere !== undefined && (index !== task.history.length - 1 || task.state !== "done")) context.addIssue({ code: "custom", message: "external completion must be the final history transition of a done task" });
+        if (externalTransition && (!row.completedElsewhere || !row.reason?.trim())) context.addIssue({ code: "custom", message: "ready → done history requires reason and completedElsewhere" });
+        if (row.completedElsewhere !== undefined && !externalTransition) context.addIssue({ code: "custom", message: "completedElsewhere applies only to ready → done history" });
+      }
+    }
+    if (task.schema === "forge/system-task@1" && task.history.some((row) => row.completedElsewhere !== undefined)) {
+      context.addIssue({ code: "custom", message: "external completion history requires forge/system-task@2" });
+    }
+    if (task.history.some((row) => row.completedElsewhere === task.id)) {
+      context.addIssue({ code: "custom", message: "external completion cannot reference the same task" });
+    }
+  });
 
 export type SystemTask = z.infer<typeof systemTaskSchema>;
 

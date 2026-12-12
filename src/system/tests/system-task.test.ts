@@ -19,6 +19,10 @@ ready-checks (brief, dependencies, edges) and the version-set gate.</purpose>
 
 // @vitest-environment node
 
+import { systemTaskSchema } from "../task-schemas.ts";
+import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import YAML from "yaml";
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 
@@ -29,6 +33,7 @@ import {
 import { runSystemFrictionScan } from "../handlers/system-friction-scan.ts";
 import { resolveIo } from "../../utils/io.ts";
 import type { WorkspaceIO } from "../../types.ts";
+import { runSystemTaskStatus } from "../handlers/system-task-status.ts";
 import { runSystemTaskMove } from "../handlers/system-task-move.ts";
 import { readTask } from "../task-store.ts";
 import {
@@ -336,6 +341,86 @@ describe("system.task.create", () => {
 });
 
 describe("system.task.move", () => {
+  it("rejects malformed or unversioned external-completion history", () => {
+    const base = YAML.parse(taskYaml({ state: "done" }));
+    const external = { at: "2026-12-11T00:00:00Z", from: "ready", to: "done", by: "operator", reason: "landed", completedElsewhere: "abcdef1" };
+    expect(systemTaskSchema.safeParse({ ...base, history: [external] }).success).toBe(false);
+    const legacy = { at: external.at, from: "ready", to: "done", by: "operator" };
+    expect(systemTaskSchema.safeParse({ ...base, history: [legacy] }).success).toBe(true);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", history: [external] }).success).toBe(true);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", history: [external, { at: external.at, from: "proposed", to: "ready", by: "operator" }] }).success).toBe(false);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", state: "ready", history: [external] }).success).toBe(false);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", history: [{ ...external, from: "verified" }] }).success).toBe(false);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", history: [{ ...external, completedElsewhere: undefined }] }).success).toBe(false);
+    expect(systemTaskSchema.safeParse({ ...base, schema: "forge/system-task@2", history: [{ ...external, completedElsewhere: "T-0001" }] }).success).toBe(false);
+  });
+
+  it("retains previous dispatch evidence when reopened work completes elsewhere", async () => {
+    const dispatch = { branch: "auto/task-261211-01-previous", worktree: "/missing/previous", baseCommit: "a".repeat(40), dispatchedAt: "2026-12-11T00:00:00Z" };
+    const history = [{ at: "2026-12-11T00:00:00Z", from: "failed", to: "ready", by: "operator", reason: "retry" }];
+    const root = await repoWithMap({ "queue/tasks/T-0001.yaml": taskYaml({ state: "ready", dispatch, report: "previous-report.yaml", history }) });
+    const result = await runSystemTaskMove(input({ task: "T-0001", to: "done", reason: "landed elsewhere", "completed-elsewhere": "abcdef1" }), makeContext(root));
+    expect(result.data?.moved).toBe(true);
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
+    const { task } = await readTask(root, io, "T-0001");
+    expect(task?.dispatch).toEqual(dispatch);
+    expect(task?.report).toBe("previous-report.yaml");
+    expect(task?.history[0]).toEqual(history[0]);
+    const status = await runSystemTaskStatus(input({ task: "T-0001" }), makeContext(root));
+    expect(status.data?.tasks[0]).toMatchObject({ branch: null, previousDispatchBranch: dispatch.branch, productStatus: "completed-elsewhere" });
+  });
+
+it("refuses an incompatible legacy-to-v2 history upgrade without writing, including preview", async () => {
+  const history = [
+    { at: "2026-12-10T00:00:00Z", from: "ready", to: "done", by: "operator" },
+    { at: "2026-12-11T00:00:00Z", from: "done", to: "ready", by: "operator" },
+  ];
+  const root = await repoWithMap({ "queue/tasks/T-0001.yaml": taskYaml({state: "ready", history}) });
+  const file = join(root, "queue/tasks/T-0001.yaml");
+  const before = await readFile(file, "utf8");
+  for (const dryRun of [true, false]) {
+    const result = await runSystemTaskMove(input({task: "T-0001", to: "done", reason: "landed", "completed-elsewhere": "RFC-0123", ...(dryRun ? {"dry-run": true} : {})}), makeContext(root));
+    expect(result.exitCode).toBe(1);
+    expect(await readFile(file, "utf8")).toBe(before);
+  }
+});
+
+  it("closes externally completed ready work with durable provenance and refuses incomplete evidence", async () => {
+    const root = await repoWithMap({ "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }) });
+    const io = (await import("../../utils/io.ts")).resolveIo(undefined);
+    const before = await io.readFile(join(root, "queue/tasks/T-0001.yaml"));
+    for (const flags of [
+      { task: "T-0001", to: "done", reason: "landed elsewhere" },
+      { task: "T-0001", to: "done", "completed-elsewhere": "RFC-0123:abcdef1" },
+      { task: "T-0001", to: "done", reason: "landed elsewhere", "completed-elsewhere": "unverifiable prose" },
+      { task: "T-0001", to: "done", reason: "landed elsewhere", "completed-elsewhere": "T-0001" },
+    ]) {
+      const result = await runSystemTaskMove(input(flags), makeContext(root));
+      expect(result.exitCode).toBe(1);
+      expect(await io.readFile(join(root, "queue/tasks/T-0001.yaml"))).toBe(before);
+    }
+    const flags = { task: "T-0001", to: "done", reason: "landed elsewhere", "completed-elsewhere": "RFC-0123:abcdef1" };
+    const preview = await runSystemTaskMove(input({ ...flags, "dry-run": true }), makeContext(root));
+    expect(preview.exitCode).toBe(0);
+    expect(await io.readFile(join(root, "queue/tasks/T-0001.yaml"))).toBe(before);
+    const applied = await runSystemTaskMove(input(flags), makeContext(root));
+    expect(applied.data?.moved).toBe(true);
+    const { task } = await readTask(root, io, "T-0001");
+    expect(task?.history.at(-1)).toMatchObject({ from: "ready", to: "done", reason: "landed elsewhere", completedElsewhere: "RFC-0123:abcdef1" });
+    expect(task?.schema).toBe("forge/system-task@2");
+    expect(task?.dispatch).toBeNull();
+    expect(task?.integratedCommit).toBeNull();
+    const status = await runSystemTaskStatus(input({ task: "T-0001" }), makeContext(root));
+    expect(status.data?.tasks[0]).toMatchObject({ state: "done", completion: "elsewhere", completedElsewhere: "RFC-0123:abcdef1", productStatus: "completed-elsewhere" });
+    expect((await runSystemTaskMove(input(flags), makeContext(root))).exitCode).toBe(1);
+  });
+
+  it("cancels a ready task only with a reason", async () => {
+    const root = await repoWithMap({ "queue/tasks/T-0001.yaml": taskYaml({ state: "ready" }) });
+    expect((await runSystemTaskMove(input({ task: "T-0001", to: "cancelled" }), makeContext(root))).exitCode).toBe(1);
+    expect((await runSystemTaskMove(input({ task: "T-0001", to: "cancelled", reason: "superseded" }), makeContext(root))).data?.moved).toBe(true);
+  });
+
   it("AC-2: an illegal transition returns SYSTEM-TASK-02", async () => {
     const root = await repoWithMap({
       "queue/tasks/T-0001.yaml": taskYaml({ state: "proposed" }),

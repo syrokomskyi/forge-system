@@ -32,6 +32,8 @@ import { assertSystemRepository, edgeVerdict, loadSystemMap, type SystemMap } fr
 import {
   dispatchBriefFrontmatterSchema,
   findTransition,
+  EXTERNAL_COMPLETION_RE,
+  systemTaskSchema,
   TASK_STATES,
   type SystemTask,
   type TaskState,
@@ -236,6 +238,7 @@ export async function runSystemTaskMove(
   const to = flagString(input, "to");
   const reason = flagString(input, "reason");
   const versionSet = flagString(input, "version-set");
+  const completedElsewhere = flagString(input, "completed-elsewhere");
 
   if (id === null || to === null) {
     diagnostics.push(
@@ -288,6 +291,12 @@ export async function runSystemTaskMove(
             "the history row records why the task changed course",
           ),
         );
+      } else if (task.state === "ready" && to === "done" && (completedElsewhere === null || !EXTERNAL_COMPLETION_RE.test(completedElsewhere))) {
+        diagnostics.push(refusal("SYSTEM-TASK-02", `${task.id}: ready → done requires --completed-elsewhere`, "use RFC-NNNN, ADR-NNNN, optionally :<7-40 hex commit>, a 7-40 hex commit, or T-NNNN"));
+      } else if (completedElsewhere === task.id) {
+        diagnostics.push(refusal("SYSTEM-TASK-02", "a task cannot cite itself as external completion evidence", "name the separate task, RFC/ADR or commit where the work landed"));
+      } else if (completedElsewhere !== null && !(task.state === "ready" && to === "done")) {
+        diagnostics.push(refusal("SYSTEM-TASK-02", "--completed-elsewhere applies only to ready → done", "remove the unrelated completion reference"));
       } else {
         // Load the map only when a check needs it.
         const loadedMap = await loadSystemMap(root, io);
@@ -302,11 +311,11 @@ export async function runSystemTaskMove(
     }
   }
 
-  const errors = diagnostics.filter((d) => d.severity === "error").length;
-  const canMove = task !== null && errors === 0;
-  if (canMove && !dryRun) {
-    const next = {
+  let next: SystemTask | null = null;
+  if (task !== null && !diagnostics.some((d) => d.severity === "error")) {
+    const candidate = {
       ...task!,
+      schema: completedElsewhere ? "forge/system-task@2" as const : task!.schema,
       state: to as TaskState,
       history: [
         ...task!.history,
@@ -316,11 +325,19 @@ export async function runSystemTaskMove(
           to: to as TaskState,
           by: "operator",
           ...(reason ? { reason } : {}),
+          ...(completedElsewhere ? { completedElsewhere } : {}),
         },
       ],
     };
-    await writeTask(root, io, next);
+    const parsed = systemTaskSchema.safeParse(candidate);
+    if (!parsed.success) {
+      diagnostics.push(refusal("SYSTEM-TASK-02", "candidate task history is incompatible with the requested schema transition",
+        "retain the legacy evidence and resolve its history before retrying"));
+    } else next = parsed.data;
   }
+  const errors = diagnostics.filter((d) => d.severity === "error").length;
+  const canMove = next !== null && errors === 0;
+  if (canMove && !dryRun) await writeTask(root, io, next!);
 
   return {
     data: {

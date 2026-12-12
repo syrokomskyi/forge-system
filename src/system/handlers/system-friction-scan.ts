@@ -96,7 +96,7 @@ function parseTaskContent(content: string, taskId: string, label: string): { tas
     return { task: null, error: `${label} is not parseable YAML: ${error instanceof Error ? error.message : String(error)}` };
   }
   const parsed = systemTaskSchema.safeParse(raw);
-  if (!parsed.success) return { task: null, error: `${label} fails forge/system-task@1` };
+  if (!parsed.success) return { task: null, error: `${label} fails supported forge/system-task@1/@2` };
   if (parsed.data.id !== taskId) return { task: null, error: `${label} declares mismatched id ${parsed.data.id}` };
   return { task: parsed.data, error: null };
 }

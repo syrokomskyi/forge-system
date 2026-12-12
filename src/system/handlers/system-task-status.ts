@@ -39,7 +39,8 @@ export type TaskProductStatus =
   | "discarded"
   | "orphaned"
   | "unknown"
-  | "not-dispatched";
+  | "not-dispatched"
+  | "completed-elsewhere";
 
 export interface TaskStatusRow {
   id: string;
@@ -50,6 +51,9 @@ export interface TaskStatusRow {
   branch: string | null;
   productStatus: TaskProductStatus;
   productMessage: string | null;
+  completion?: "elsewhere";
+  completedElsewhere?: string;
+  previousDispatchBranch?: string;
 }
 
 export interface SystemTaskStatusResult {
@@ -110,7 +114,15 @@ export async function runSystemTaskStatus(
       productStatus: "not-dispatched",
       productMessage: null,
     };
-    if (
+    const last = task.history.at(-1);
+    const external = task.state === "done" && last?.from === "ready" && last.to === "done" ? last.completedElsewhere : undefined;
+    if (external) {
+      row.completion = "elsewhere";
+      row.completedElsewhere = external;
+      row.productStatus = "completed-elsewhere";
+      row.branch = null;
+      if (task.dispatch) row.previousDispatchBranch = task.dispatch.branch;
+    } else if (
       task.dispatch !== null &&
       (task.state === "integrated" || task.state === "verified" || task.state === "done")
     ) {

@@ -268,7 +268,7 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
         description:
           "Move a system task between states (RFC-1509). Owns every move-side " +
           "transition: proposed→ready (brief valid, dependencies done, no " +
-          "forbidden edge), proposed→cancelled, ready/failed→parked, " +
+          "forbidden edge), proposed/ready→cancelled, ready→done with an external completion reference, ready/failed→parked, " +
           "parked→ready, reported→ready, failed→ready (each requiring " +
           "--reason where the table says so), integrated→verified " +
           "(--version-set must list the product) and verified→done. " +
@@ -307,6 +307,10 @@ export async function createForgeSystemModule(): Promise<ForgeModule> {
           reason: {
             kind: "string",
             description: "Required by transitions the table marks reason-bearing",
+          },
+          "completed-elsewhere": {
+            kind: "string",
+            description: "Required for ready → done: RFC/ADR id, optionally :commit, commit SHA, or task id",
           },
           "version-set": {
             kind: "string",
