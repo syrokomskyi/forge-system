@@ -84,11 +84,47 @@ describe.skipIf(!isMonorepoLayout)("packed forge-system artifact", () => {
     const pluginManifest = parseYaml(readFileSync(path.join(PACKAGE_ROOT, "forge.plugin.yaml"), "utf8")) as {
       forgeRange?: string;
     };
-    const coreMajor = corePackage.version.split(".")[0];
-    const expectedRange = `^${coreMajor}.0.0`;
+    // The ranges must ADMIT the running core, not pin it in lockstep: a
+    // caret-only declaration against the previous major is what broke plugin
+    // loading the day core shipped a new major (wave8 at 11.0.0, again at
+    // 12.0.0). The loader grammar is a single term (^x.y.z | >=x.y.z | exact);
+    // the npm peer range additionally admits ||-compound terms.
+    const parseVersion = (v: string): [number, number, number] => {
+      const m = v.match(/^(\d+)\.(\d+)\.(\d+)$/);
+      if (!m) throw new Error(`unparseable version: ${v}`);
+      return [Number(m[1]), Number(m[2]), Number(m[3])];
+    };
+    const cmpVersions = (a: [number, number, number], b: [number, number, number]): number => {
+      for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+      return 0;
+    };
+    const termAdmits = (version: string, term: string): boolean => {
+      const v = parseVersion(version);
+      if (term.startsWith("^")) {
+        const rp = parseVersion(term.slice(1));
+        if (cmpVersions(v, rp) < 0) return false;
+        if (rp[0] > 0) return v[0] === rp[0];
+        if (rp[1] > 0) return v[0] === 0 && v[1] === rp[1];
+        return cmpVersions(v, rp) === 0;
+      }
+      if (term.startsWith(">=")) return cmpVersions(v, parseVersion(term.slice(2))) >= 0;
+      return cmpVersions(v, parseVersion(term)) === 0;
+    };
+    const rangeAdmits = (version: string, range: string): boolean =>
+      range.split("||").some((term) => termAdmits(version, term.trim()));
 
-    expect(systemPackage.peerDependencies?.["@warpgogol/forge"]).toBe(expectedRange);
-    expect(pluginManifest.forgeRange).toBe(expectedRange);
+    const peerRange = systemPackage.peerDependencies?.["@warpgogol/forge"];
+    expect(peerRange, "peerDependencies must declare @warpgogol/forge").toBeDefined();
+    expect(
+      rangeAdmits(corePackage.version, peerRange!),
+      `peer range ${peerRange} must admit running core ${corePackage.version}`,
+    ).toBe(true);
+    expect(pluginManifest.forgeRange, "forge.plugin.yaml must declare forgeRange").toBeDefined();
+    expect(pluginManifest.forgeRange!.split("||").length, "the loader grammar is single-term").toBe(1);
+    expect(
+      rangeAdmits(corePackage.version, pluginManifest.forgeRange!),
+      `loader range ${pluginManifest.forgeRange} must admit running core ${corePackage.version}`,
+    ).toBe(true);
   });
 
   it("loads through a clean consumer CLI install without plugin-load errors", async () => {
