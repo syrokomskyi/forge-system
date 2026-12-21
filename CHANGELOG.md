@@ -3,6 +3,12 @@
 All notable changes to `@warpgogol/forge-system` are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.0.10] — Unreleased
+
+### Fixed
+
+- Admit the forge 12 core: the manifest `forgeRange` is now `>=11.0.0` and the peer dependency is `^11.0.0 || ^12.0.0`, so the plugin loads under forge 12 instead of refusing at load time. The packed-artifact invariant now asserts that both ranges admit the running core and the previous release line, replacing the lockstep-equality check that guaranteed every core major bump broke the plugin it was meant to protect.
+
 ## [2.0.9] — 2026-12-12
 
 ### Fixed
